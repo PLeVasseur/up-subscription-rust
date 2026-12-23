@@ -1,0 +1,2280 @@
+{
+ "schema": "up-verify-harness-oracle-v1",
+ "seed": "0xC2501B5C21",
+ "rust_runner": "oracle/runner.rs",
+ "lean_project": "oracle/lean",
+ "lean_exe": "oracle",
+ "lean_stage": [
+  "../proofs/UPProtocol"
+ ],
+ "ops": [
+  {
+   "op": "codes",
+   "count": 600,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2,
+     "boundaries": [
+      0,
+      1,
+      2,
+      0
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5,
+     "boundaries": [
+      0,
+      0,
+      1,
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "op": "ttl",
+   "count": 100,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 6,
+     "boundaries": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    }
+   ]
+  },
+  {
+   "op": "topic",
+   "count": 1500,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      0,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3,
+     "boundaries": [
+      2,
+      2,
+      3,
+      1,
+      0,
+      0,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      3,
+      3,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      2,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5,
+     "boundaries": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      4
+     ]
+    }
+   ]
+  },
+  {
+   "op": "admits",
+   "count": 300,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      0,
+      0,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      1,
+      1,
+      0
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 5,
+     "max": 7,
+     "boundaries": [
+      7,
+      6,
+      7,
+      7
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    }
+   ]
+  },
+  {
+   "op": "relay",
+   "count": 6000,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 2,
+     "max": 2,
+     "boundaries": [
+      2,
+      2,
+      2,
+      2,
+      0,
+      1,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 1,
+     "max": 2,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      4,
+      3,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 1,
+     "max": 2,
+     "boundaries": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      0,
+      4,
+      3,
+      2,
+      2,
+      2,
+      1,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 2,
+     "max": 2,
+     "boundaries": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      0,
+      1,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      4,
+      4,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      3,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 2,
+     "max": 5,
+     "boundaries": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      5,
+      3,
+      3
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7,
+     "boundaries": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      6,
+      7,
+      7,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4,
+     "boundaries": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 6,
+     "boundaries": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      0,
+      1,
+      4,
+      5,
+      6,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "op": "window",
+   "count": 1200,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    }
+   ]
+  },
+  {
+   "op": "table",
+   "count": 2500,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 63
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3,
+     "boundaries": [
+      0,
+      3
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    }
+   ]
+  },
+  {
+   "op": "sample",
+   "count": 800,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 63
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    }
+   ]
+  },
+  {
+   "op": "call",
+   "count": 800,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 63
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    }
+   ]
+  },
+  {
+   "op": "state",
+   "count": 1500,
+   "args": [
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 63
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1,
+     "boundaries": [
+      1
+     ]
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 3
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 5
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 7
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 1
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 4
+    },
+    {
+     "kind": "int",
+     "min": 0,
+     "max": 2
+    }
+   ]
+  }
+ ],
+ "required_branches": {
+  "codes": [
+   "off",
+   "pending",
+   "active",
+   "missing",
+   "unknown"
+  ],
+  "ttl": [
+   "valid",
+   "invalid"
+  ],
+  "topic": [
+   "valid",
+   "invalid_authority",
+   "wildcard_authority",
+   "local_authority",
+   "zero_instance",
+   "wildcard_instance",
+   "wildcard_service",
+   "wildcard_major",
+   "method_resource",
+   "wildcard_resource"
+  ],
+  "admits": [
+   "admitted",
+   "rejected"
+  ],
+  "relay": [
+   "start",
+   "stop",
+   "source_authority",
+   "source_instance",
+   "sink_authority",
+   "sink_instance",
+   "topic",
+   "shared_instance",
+   "zero_ttl",
+   "ttl_too_long",
+   "expiration_too_late"
+  ],
+  "window": [
+   "covered",
+   "uncovered"
+  ],
+  "table": [
+   "none",
+   "joined",
+   "full"
+  ],
+  "sample": [
+   "due",
+   "held",
+   "absent"
+  ],
+  "call": [
+   "live",
+   "timed_out",
+   "queued",
+   "superseded"
+  ],
+  "state": [
+   "needs_start_reset",
+   "needs_start_denied",
+   "covered_reset",
+   "covered_denied"
+  ]
+ },
+ "mutant": {
+  "patch": "oracle/mutant.patch",
+  "case": "0008663",
+  "field": "v"
+ }
+}
