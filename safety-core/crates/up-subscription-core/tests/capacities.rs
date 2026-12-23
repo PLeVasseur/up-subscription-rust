@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! The holder table behaves the same at every capacity `H`, including `0` and `1`.
 

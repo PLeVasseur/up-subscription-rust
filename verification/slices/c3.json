@@ -1,0 +1,32 @@
+{
+  "schema": "up-verify-harness-slice-v2",
+  "slice_id": "up-subscription-core-c3-witness-probe-hygiene",
+  "repo_role": "up-subscription-rust",
+  "profile": "pure-core",
+  "trusted_safety_deps": [],
+  "proofs": {
+    "crate_dir": "safety-core/crates/up-subscription-core",
+    "proofs_dir": "proofs",
+    "namespace": "UpSubscriptionCore",
+    "generated_dir": "UpSubscriptionCore",
+    "release_root": "UpSubscriptionCoreAllProofs",
+    "obligations": "verification/obligations.json"
+  },
+  "elf": {
+    "crate_dir": "safety-core/crates/up-subscription-core",
+    "probe": "verification/elf/probe.rs",
+    "smoke": "verification/elf/smoke.rs",
+    "targets": [
+      "thumbv7em-none-eabihf",
+      "riscv32imac-unknown-none-elf",
+      "armv8r-none-eabihf",
+      "x86_64-unknown-linux-gnu"
+    ],
+    "qemu": true,
+    "stack_budget": 4096
+  },
+  "oracle": {
+    "manifest": "verification/oracle.json",
+    "crate_dir": "safety-core/crates/up-subscription-core"
+  }
+}

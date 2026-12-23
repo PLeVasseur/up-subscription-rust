@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! V3 and V4 uSubscription relay descriptors, status code points and topic validity.
 //!

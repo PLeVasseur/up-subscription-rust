@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Caller workflows: six downstream callers, kept as a permanent regression suite. Public imports
 //! only. The API contract is in `api_contract.rs`.

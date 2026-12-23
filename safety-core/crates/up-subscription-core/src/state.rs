@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Remote command attempts and versioned subscription state transitions.
 //!

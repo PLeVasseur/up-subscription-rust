@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Pure, wire-neutral `#![no_std]` uSubscription core: relay descriptors and status
 //! code points, expiry windows, a holder table generic over its capacity `H`, and the

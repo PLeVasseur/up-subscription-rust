@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! QEMU smoke for up-subscription-core C2 (`QEMU_EMULATED_ONLY`): the unit scenarios and small
+//! QEMU smoke for up-subscription-core C3 (`QEMU_EMULATED_ONLY`): the unit scenarios and small
 //! exhaustive sweeps of every module, run on the bare-metal image. Each `check` is one assertion.
 
 use up_subscription_core::{
@@ -244,7 +244,7 @@ fn attempts(check: Check) {
 }
 
 fn state_transitions(check: Check) {
-    let mut s: SubscriptionState<4> = SubscriptionState::new(10);
+    let s: SubscriptionState<4> = SubscriptionState::new(10);
     check("new state", s.now_ms() == 10 && s.holders().is_empty() && s.remote_status() == TopicRelation::Off);
     check("no debt", !s.has_stop_debt() && s.live_start().is_none());
     let mut incoming: HolderTable<4> = HolderTable::new();

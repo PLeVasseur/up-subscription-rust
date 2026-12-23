@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Holder tables, remote attempts, and subscription state transitions.
 #![expect(clippy::unreachable, reason = "the fixtures are valid by construction")]

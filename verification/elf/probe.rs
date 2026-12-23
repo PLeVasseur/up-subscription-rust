@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-//! check-target-elf probe for up-subscription-core C2: opaque inputs keep the public operations in
+//! check-target-elf probe for up-subscription-core C3: opaque inputs keep the public operations in
 //! the linked image, with the holder table and the subscription state at capacity `H = 4`.
 //!
-//! Called: every public function and method, `HolderTable::default`, and `==` on the 15 types
-//! `ExpiryWindow`, `StopDebt`, `SubscriberHolder`, `TableFull`, `RelayVersion`, `RelayKind`,
-//! `AuthorityClass`, `TopicRelation`, `TopicError`, `RelayError`, `StatusCodeError`,
+//! Called: every public function and method (86 items), `HolderTable::default`, and `==` on the
+//! 15 types `ExpiryWindow`, `StopDebt`, `SubscriberHolder`, `TableFull`, `RelayVersion`,
+//! `RelayKind`, `AuthorityClass`, `TopicRelation`, `TopicError`, `RelayError`, `StatusCodeError`,
 //! `AttemptPhase`, `StateRefusal`, `ResetCaller` and `ResetError`.
 //!
 //! Not called: `==` on the other 11 public types (`HolderTable`, `TopicAddress`,
 //! `TopicCheckRequest`, `TopicPolicy`, `RelayRequest`, `SubscriptionRelay`, `AttemptTiming`,
 //! `RemoteAttempt`, `StateParts`, `StatePartsError`, `SubscriptionState`), and every `Debug`,
 //! `Display`, `Error`, `Hash` and explicit `clone` impl. Host tests cover the comparisons, the
-//! error text and the trait bounds. The figures hold for `H = 4` and for this image, whose memory
-//! routines are the `uvh_mem` module below.
+//! error text and the trait bounds. The figures hold for `H = 4` and for this image, which links
+//! the target compiler builtins for memory routines (`memcpy`/`memset`/`__aeabi_mem*`).
 
 use core::hint::black_box;
 use up_subscription_core::{
@@ -197,199 +197,4 @@ pub fn uvh_audit_entry() {
         indefinite: black_box(false),
     };
     let _ = black_box(audit_state(black_box(5), policy, black_box(0)));
-}
-
-/// Freestanding memory routines for the audited image: the platform runtime the safety core
-/// requires (`memcpy`/`memset` and the ARM EABI `__aeabi_mem*` entry points). Outside the
-/// production crate, which forbids unsafe code.
-///
-/// Each routine is a volatile byte loop. LLVM cannot turn a volatile loop back into a
-/// `memcpy`/`memset` libcall, and no entry point calls another libcall-named symbol, so there is
-/// no recursion and every routine is a leaf with a `.stack_sizes` record. Copies move each byte
-/// as a `MaybeUninit<u8>`, so an uninitialized source byte (struct padding, the inactive part
-/// of an enum) is copied as it is and never read as a `u8` value.
-///
-/// The entry points follow the C and ARM run-time ABI contracts their callers (compiler-emitted
-/// aggregate moves and fills) rely on. Each is exported once per image (`#[no_mangle]`), and the
-/// image is single-threaded.
-#[allow(unsafe_code)]
-#[deny(unsafe_op_in_unsafe_fn)]
-pub mod uvh_mem {
-    use core::mem::MaybeUninit;
-    use core::ptr::{read_volatile, write_volatile};
-
-    /// Copy `n` bytes from `src` to `dst`, preserving each byte's initialization state.
-    ///
-    /// # Safety
-    ///
-    /// `src` must be valid for reads and `dst` valid for writes of `n` bytes, the two ranges
-    /// must not overlap, and no other access to either range may run during the copy.
-    #[inline(always)]
-    unsafe fn uvh_copy(dst: *mut u8, src: *const u8, n: usize) {
-        let dst = dst.cast::<MaybeUninit<u8>>();
-        let src = src.cast::<MaybeUninit<u8>>();
-        let mut i = 0usize;
-        while i < n {
-            // SAFETY: `i < n`, so both offsets lie inside the ranges the caller guarantees
-            // valid, and an in-bounds offset of an allocation fits in `isize`. `MaybeUninit<u8>`
-            // has alignment 1 and every byte, initialized or not, is a valid value of it, so the
-            // volatile read produces a valid value and the volatile write stores it unchanged.
-            // The ranges do not overlap and nothing else accesses them, so no write clobbers a
-            // byte that is read later.
-            unsafe { write_volatile(dst.add(i), read_volatile(src.add(i))) };
-            i = i.wrapping_add(1);
-        }
-    }
-
-    /// Store `c` into each of the `n` bytes at `dst`.
-    ///
-    /// # Safety
-    ///
-    /// `dst` must be valid for writes of `n` bytes, and no other access to the range may run
-    /// during the fill.
-    #[inline(always)]
-    unsafe fn uvh_fill(dst: *mut u8, c: u8, n: usize) {
-        let mut i = 0usize;
-        while i < n {
-            // SAFETY: `i < n`, so the offset lies inside the range the caller guarantees valid
-            // for writes; `u8` has alignment 1 and `c` is an initialized `u8`. The old byte is
-            // never read.
-            unsafe { write_volatile(dst.add(i), c) };
-            i = i.wrapping_add(1);
-        }
-    }
-
-    /// C `memcpy`: copy `n` bytes and return `dst`.
-    ///
-    /// # Safety
-    ///
-    /// As for [`uvh_copy`]: `src` readable and `dst` writable for `n` bytes, non-overlapping,
-    /// with no concurrent access.
-    #[no_mangle]
-    pub unsafe extern "C" fn memcpy(dst: *mut u8, src: *const u8, n: usize) -> *mut u8 {
-        // SAFETY: the caller upholds the `memcpy` contract, which is `uvh_copy`'s contract.
-        unsafe { uvh_copy(dst, src, n) };
-        dst
-    }
-
-    /// C `memset`: store the low byte of `c` into `n` bytes and return `dst`.
-    ///
-    /// # Safety
-    ///
-    /// As for [`uvh_fill`]: `dst` writable for `n` bytes, with no concurrent access.
-    #[no_mangle]
-    pub unsafe extern "C" fn memset(dst: *mut u8, c: i32, n: usize) -> *mut u8 {
-        // SAFETY: the caller upholds the `memset` contract, which is `uvh_fill`'s contract.
-        unsafe { uvh_fill(dst, c as u8, n) };
-        dst
-    }
-
-    /// ARM EABI `__aeabi_memcpy` (and the 4- and 8-byte aligned variants): `memcpy` without
-    /// a return value.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memcpy`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memcpy(dst: *mut u8, src: *const u8, n: usize) {
-        // SAFETY: the caller upholds the `memcpy` contract.
-        unsafe { uvh_copy(dst, src, n) };
-    }
-
-    /// ARM EABI `__aeabi_memcpy4`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memcpy`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memcpy4(dst: *mut u8, src: *const u8, n: usize) {
-        // SAFETY: the caller upholds the `memcpy` contract.
-        unsafe { uvh_copy(dst, src, n) };
-    }
-
-    /// ARM EABI `__aeabi_memcpy8`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memcpy`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memcpy8(dst: *mut u8, src: *const u8, n: usize) {
-        // SAFETY: the caller upholds the `memcpy` contract.
-        unsafe { uvh_copy(dst, src, n) };
-    }
-
-    /// ARM EABI `__aeabi_memset`: length before value, no return value.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memset(dst: *mut u8, n: usize, c: i32) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, c as u8, n) };
-    }
-
-    /// ARM EABI `__aeabi_memset4`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memset4(dst: *mut u8, n: usize, c: i32) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, c as u8, n) };
-    }
-
-    /// ARM EABI `__aeabi_memset8`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memset8(dst: *mut u8, n: usize, c: i32) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, c as u8, n) };
-    }
-
-    /// ARM EABI `__aeabi_memclr`: `memset` with zero.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memclr(dst: *mut u8, n: usize) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, 0, n) };
-    }
-
-    /// ARM EABI `__aeabi_memclr4`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memclr4(dst: *mut u8, n: usize) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, 0, n) };
-    }
-
-    /// ARM EABI `__aeabi_memclr8`; the extra alignment guarantee is not needed.
-    ///
-    /// # Safety
-    ///
-    /// As for [`memset`].
-    #[cfg(target_arch = "arm")]
-    #[no_mangle]
-    pub unsafe extern "C" fn __aeabi_memclr8(dst: *mut u8, n: usize) {
-        // SAFETY: the caller upholds the `memset` contract.
-        unsafe { uvh_fill(dst, 0, n) };
-    }
 }

@@ -1,5 +1,5 @@
-// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 // SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! What callers may rely on: traits, sizes, custody and refusals. Most checks here are
 //! compile errors, so `cargo test --no-run` finds them.
