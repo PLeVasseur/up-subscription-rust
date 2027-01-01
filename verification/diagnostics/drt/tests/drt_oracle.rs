@@ -121,20 +121,22 @@ fn drt_corpus_and_comparator_negative_control() -> Result<(), String> {
 }
 
 #[test]
+#[ignore = "needs Lean oracle"]
 fn drt_live_rust_vs_lean_oracle() -> Result<(), String> {
     let oracle = default_oracle_path();
-    let required = std::env::var("UP_SUBSCRIPTION_DRT_REQUIRE")
-        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
-
     if !oracle.is_file() {
-        if required {
-            return Err(format!(
-                "UP_SUBSCRIPTION_DRT_REQUIRE=1 but Lean oracle binary is missing at {}",
-                oracle.display()
-            ));
-        }
-        return Ok(());
+        let required = std::env::var("UP_SUBSCRIPTION_DRT_REQUIRE")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let prefix = if required {
+            "UP_SUBSCRIPTION_DRT_REQUIRE=1: "
+        } else {
+            ""
+        };
+        return Err(format!(
+            "{prefix}Lean oracle binary is missing at {} (build `lake build up-subscription-drt` in `proofs/` or set `UP_SUBSCRIPTION_DRT_BIN`)",
+            oracle.display()
+        ));
     }
 
     let (report, live_neg) = run_full_drt(&oracle, DEFAULT_SEED)?;

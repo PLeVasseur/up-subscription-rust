@@ -51,4 +51,4 @@ Verification runs directly via stock Cargo (`1.88.0`), `cargo-deny`, `up-elf-che
 - `RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc --manifest-path safety-core/Cargo.toml --no-deps`
 - `up-elf-check audit --crate-dir safety-core/crates/up-subscription-core --probe verification/elf/probe.rs --smoke verification/elf/smoke.rs --qemu`
 - `lake --no-cache --wfail build` in `proofs/`, `up-lean-check proofs --spec <up-spec-lean4> --project proofs --gen-prefix UpSubscriptionCore --root UpSubscriptionCoreAllProofs`, `nanoda_bin` replay (`unpermitted_axiom_hard_error: true`), and theorem-scoped `lake check --from-export ... --paranoid`
-- `lake --no-cache --wfail build up-subscription-drt` in `proofs/` and `UP_SUBSCRIPTION_DRT_REQUIRE=1 cargo +1.88.0 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked` (660 deterministic vectors + comparator and live-oracle negative controls)
+- `lake --no-cache --wfail build up-subscription-drt` in `proofs/` and `UP_SUBSCRIPTION_DRT_REQUIRE=1 cargo +1.88.0 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked -- --include-ignored` (660 deterministic vectors + comparator and live-oracle negative controls)
