@@ -85,7 +85,9 @@ fn every_capacity_fills_refuses_and_compacts() {
 fn zero_capacity_refuses_every_join() {
     let mut t: HolderTable<0> = HolderTable::default();
     assert!(t.upsert(holder(1, true, 1)) == Err(TableFull));
-    assert!(!t.has_peer_demand() && !t.has_alive_holder(0) && !t.is_stop_due(V4_REMOTE, 1));
+    assert!(!t.has_peer_demand() && !t.has_alive_holder(0));
+    assert!(!SubscriptionState::<0>::new(0).is_leave_stop_due(V4_REMOTE, 1, false));
+    assert!(!SubscriptionState::<0>::new(0).is_leave_stop_due(V4_REMOTE, 1, true));
     assert!(t.aggregate_peer_demand(V4_REMOTE) == ExpiryWindow::unbounded());
 }
 

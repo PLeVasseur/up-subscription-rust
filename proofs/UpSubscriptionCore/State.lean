@@ -949,24 +949,88 @@ theorem SubscriptionState_plan_attempt_spec (p : Policy) (uriOf : Std.U64 → Ur
       cases ha
       simp [absCall, absPhase, ← h.now, ← h.next, ← h.episode, ← h.seq, ← ht, ← hr, hdue, hrdue]
 
+private theorem active_stop_open_eq {p : Policy} {uriOf : Std.U64 → Uri}
+    {r : (state.SubscriptionState H)} {s : State} (h : Refines p uriOf r s) :
+    s.calls.any (fun c => c.kind == .stop && c.phase != .superseded) =
+      r.parts.active_stop.any (fun a => absPhase a.lifecycle != .superseded) := by
+  rw [any_by_kind, h.starts, h.stops]
+  have : ((r.parts.current_start.map absCall).toList.any
+      fun c => c.kind == .stop && c.phase != .superseded) = false := by
+    cases hc : r.parts.current_start with
+    | none => rfl
+    | some a => simp [absCall_kind, start_slot_kind h a hc, absKind]
+  rw [this]
+  cases hc : r.parts.active_stop with
+  | none => rfl
+  | some a => simp [stop_slot_kind h a hc, absKind, absCall]
+
+theorem SubscriptionState_is_leave_stop_due_spec (p : Policy) (uriOf : Std.U64 → Uri)
+    (hinj : Function.Injective uriOf) (r : (state.SubscriptionState H)) (s : State)
+    (h : Refines p uriOf r s) (policy : relay.TopicPolicy) (hp : PolicyMatches policy p)
+    (key : Std.U64) (lease_alive : Bool)
+    (hlease : lease_alive = s.leases.any (alive s.now ·.options)) :
+    state.SubscriptionState.impl.is_leave_stop_due r policy key lease_alive =
+      ok (leaveDue p s (uriOf key)) := by
+  have hopen := active_stop_open_eq h
+  unfold state.SubscriptionState.impl.is_leave_stop_due
+  cases hc : r.parts.active_stop with
+  | none =>
+    cases lease_alive <;> simp <;>
+      · apply HolderTable_is_leave_stop_due_spec p s uriOf hinj r.parts.holders policy key _
+          h.holders h.agree hp
+        rw [hopen, hc, ← hlease]; rfl
+  | some a =>
+    cases ha : a.lifecycle <;> cases lease_alive <;> simp [ha] <;>
+      · apply HolderTable_is_leave_stop_due_spec p s uriOf hinj r.parts.holders policy key _
+          h.holders h.agree hp
+        rw [hopen, hc, ← hlease]; simp [absPhase, ha, bne]
+
+/-- The full departure stop decision written out against the frozen spec's `leaveKey`
+predicate for both peer-dependent and direct callers (no `p.usesPeer` precondition). -/
+theorem SubscriptionState_is_leave_stop_due_refines (p : Policy) (uriOf : Std.U64 → Uri)
+    (hinj : Function.Injective uriOf) (r : (state.SubscriptionState H)) (s : State)
+    (h : Refines p uriOf r s) (policy : relay.TopicPolicy) (hp : PolicyMatches policy p)
+    (key : Std.U64) (lease_alive : Bool)
+    (hlease : lease_alive = s.leases.any (alive s.now ·.options)) :
+    state.SubscriptionState.impl.is_leave_stop_due r policy key lease_alive =
+      ok (if p.usesPeer (uriOf key) then
+        stopDue p (((s.holders.find? (·.uri == uriOf key)).map Holder.status).getD .off)
+          (s.holders.find? (·.uri == uriOf key)).isSome
+          (s.holders.filter (·.uri != uriOf key)).isEmpty
+      else
+        p.version == .v4 && p.remote && (s.holders.find? (·.uri == uriOf key)).isSome &&
+          (s.holders.filter (·.uri != uriOf key)).isEmpty &&
+          s.leases.any (alive s.now ·.options) &&
+          !s.calls.any (fun c => c.kind == .stop && c.phase != .superseded)) := by
+  rw [SubscriptionState_is_leave_stop_due_spec p uriOf hinj r s h policy hp key lease_alive hlease,
+    leaveDue_eq_spec]
+
+/-- Direct bridge from `SubscriptionState::is_leave_stop_due` to spec `leaveKey` without
+any peer-use precondition. -/
+theorem SubscriptionState_is_leave_stop_due_leaveKey (p : Policy) (uriOf : Std.U64 → Uri)
+    (hinj : Function.Injective uriOf) (r : (state.SubscriptionState H)) (s : State)
+    (h : Refines p uriOf r s) (policy : relay.TopicPolicy) (hp : PolicyMatches policy p)
+    (key : Std.U64) (lease_alive : Bool)
+    (hlease : lease_alive = s.leases.any (alive s.now ·.options))
+    (htopic : validTopic p.version p.topic = true)
+    (hends : (p.remote && !p.endpointsValid) = false) :
+    ∃ due,
+      state.SubscriptionState.impl.is_leave_stop_due r policy key lease_alive = ok due ∧
+      leaveKey p s (some (uriOf key)) =
+        (let t := retire p (persist p s (s.holders.filter (·.uri != uriOf key)) true)
+         let u := if due then issue p t .stop {} else t
+         { u with log := u.log ++ [.ok] }) :=
+  ⟨leaveDue p s (uriOf key),
+    SubscriptionState_is_leave_stop_due_spec p uriOf hinj r s h policy hp key lease_alive hlease,
+    leaveKey_uses_leaveDue p s (uriOf key) htopic hends⟩
+
 theorem SubscriptionState_is_expiry_stop_due_spec (p : Policy) (uriOf : Std.U64 → Uri)
     (r : (state.SubscriptionState H)) (s : State) (h : Refines p uriOf r s)
     (policy : relay.TopicPolicy) (hp : PolicyMatches policy p) (now_ms : Std.U64)
     (lease_alive : Bool) (hlease : lease_alive = s.leases.any (alive now_ms.val ·.options)) :
     state.SubscriptionState.impl.is_expiry_stop_due r policy now_ms lease_alive =
       ok (expiryStopDue p s now_ms.val) := by
-  have hopen : s.calls.any (fun c => c.kind == .stop && c.phase != .superseded) =
-      r.parts.active_stop.any (fun a => absPhase a.lifecycle != .superseded) := by
-    rw [any_by_kind, h.starts, h.stops]
-    have : ((r.parts.current_start.map absCall).toList.any
-        fun c => c.kind == .stop && c.phase != .superseded) = false := by
-      cases hc : r.parts.current_start with
-      | none => rfl
-      | some a => simp [absCall_kind, start_slot_kind h a hc, absKind]
-    rw [this]
-    cases hc : r.parts.active_stop with
-    | none => rfl
-    | some a => simp [stop_slot_kind h a hc, absKind, absCall]
+  have hopen := active_stop_open_eq h
   unfold state.SubscriptionState.impl.is_expiry_stop_due expiryStopDue
   rw [HolderTable_is_empty_spec uriOf, HolderTable_has_alive_holder_spec uriOf, hopen, ← h.holders,
     ← hp.version, ← hp.remote, ← hlease]

@@ -130,7 +130,6 @@ pub fn audit_holders(key: u64, now_ms: u64, policy: TopicPolicy) -> HolderTable<
     let _ = black_box(t.has_alive_holder(now_ms));
     let _ = black_box(t.aggregate_peer_demand(policy));
     let _ = black_box(t.covers_peer_demand(now_ms, w));
-    let _ = black_box(t.is_stop_due(policy, key));
     let _ = black_box(t.row(black_box(1)));
     t.set_peer_status(black_box(TopicRelation::Pending));
     let _ = black_box(t.remove(key));
@@ -191,6 +190,7 @@ pub fn audit_state(
     }
     let _ = black_box(s.live_start().is_some());
     let _ = black_box((s.has_stop_debt(), s.needs_remote_start(policy, incoming)));
+    let _ = black_box(s.is_leave_stop_due(policy, black_box(1), black_box(true)));
     let _ = black_box(s.is_expiry_stop_due(policy, now_ms, black_box(true)));
     let _ = black_box((
         s.now_ms(),

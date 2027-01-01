@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 import UpSubscriptionCore.Equality
+import UpSubscriptionCore.LastHolder
 import UpSubscriptionCore.Relay
 import UpSubscriptionCore.State
 
@@ -388,8 +389,8 @@ theorem HolderTable_aggregate_peer_demand_w : type_of% (HolderTable_aggregate_pe
 theorem HolderTable_covers_peer_demand_w : type_of% (HolderTable_covers_peer_demand_spec p0 s1 key t1 5#u64 w2 rfl t1_agree) :=
   HolderTable_covers_peer_demand_spec p0 s1 key t1 5#u64 w2 rfl t1_agree
 
-theorem HolderTable_is_stop_due_w : type_of% (HolderTable_is_stop_due_refines p0 s1 key key_inj t1 tp0 1#u64 rfl t1_agree tp0_matches) :=
-  HolderTable_is_stop_due_refines p0 s1 key key_inj t1 tp0 1#u64 rfl t1_agree tp0_matches
+theorem HolderTable_is_leave_stop_due_w : type_of% (HolderTable_is_leave_stop_due_spec p0 s1Lease key key_inj t1 tp0 1#u64 .ResidualLease rfl t1_agree tp0_matches (by decide)) :=
+  HolderTable_is_leave_stop_due_spec p0 s1Lease key key_inj t1 tp0 1#u64 .ResidualLease rfl t1_agree tp0_matches (by decide)
 
 theorem HolderTable_upsert_w : type_of% (HolderTable_upsert_spec p0 key key_inj t1 h2 t1_agree h2_agree) :=
   HolderTable_upsert_spec p0 key key_inj t1 h2 t1_agree h2_agree
@@ -513,6 +514,12 @@ theorem SubscriptionState_is_attempt_required_w : type_of% (SubscriptionState_is
 
 theorem SubscriptionState_plan_attempt_w : type_of% (SubscriptionState_plan_attempt_spec p0 key r1 s1 r1_refines .Subscribe timing0 w1 rfl rfl) :=
   SubscriptionState_plan_attempt_spec p0 key r1 s1 r1_refines .Subscribe timing0 w1 rfl rfl
+
+theorem SubscriptionState_is_leave_stop_due_w : type_of% (SubscriptionState_is_leave_stop_due_refines p0 key key_inj r1 s1Lease r1_refines_lease tp0 tp0_matches 1#u64 true (by decide)) :=
+  SubscriptionState_is_leave_stop_due_refines p0 key key_inj r1 s1Lease r1_refines_lease tp0 tp0_matches 1#u64 true (by decide)
+
+theorem SubscriptionState_is_leave_stop_due_direct_w : type_of% (SubscriptionState_is_leave_stop_due_leaveKey LastHolder.policy LastHolder.callerUri LastHolder.callerUri_inj LastHolder.rustMixed LastHolder.mixed LastHolder.rustMixed_refines LastHolder.rustPolicy LastHolder.rustPolicy_matches 2#u64 true (by decide) (by decide) (by decide)) :=
+  SubscriptionState_is_leave_stop_due_leaveKey LastHolder.policy LastHolder.callerUri LastHolder.callerUri_inj LastHolder.rustMixed LastHolder.mixed LastHolder.rustMixed_refines LastHolder.rustPolicy LastHolder.rustPolicy_matches 2#u64 true (by decide) (by decide) (by decide)
 
 theorem SubscriptionState_is_expiry_stop_due_w : type_of% (SubscriptionState_is_expiry_stop_due_spec p0 key r1 s1Lease r1_refines_lease tp0 tp0_matches 1500#u64 true rfl) :=
   SubscriptionState_is_expiry_stop_due_spec p0 key r1 s1Lease r1_refines_lease tp0 tp0_matches 1500#u64 true rfl

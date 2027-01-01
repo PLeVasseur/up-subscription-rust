@@ -106,6 +106,8 @@ const _: fn(RelayRequest) -> Result<SubscriptionRelay, RelayError> = Subscriptio
 const _: fn(&SubscriptionRelay) -> TopicAddress = SubscriptionRelay::topic;
 const _: for<'a> fn(&'a SubscriptionState<4>) -> Option<&'a RemoteAttempt> =
     SubscriptionState::live_start;
+const _: fn(&SubscriptionState<4>, TopicPolicy, u64, bool) -> bool =
+    SubscriptionState::is_leave_stop_due;
 
 const TIMING: AttemptTiming = AttemptTiming {
     timeout_ms: 300,

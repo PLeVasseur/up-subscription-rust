@@ -8,7 +8,7 @@
 //! kinds.
 
 use crate::expiry::{same_instant, ExpiryWindow, StopDebt};
-use crate::holders::HolderTable;
+use crate::holders::{DirectRelease, HolderTable};
 use crate::relay::{RelayKind, RelayVersion, TopicPolicy, TopicRelation};
 
 /// Caller type code of the authenticated service owner allowed to reset (spec `.reset 0`).
@@ -751,6 +751,65 @@ impl<const H: usize> SubscriptionState<H> {
             transport_sequence: self.parts.sequence,
             request_deadline_ms,
         })
+    }
+
+    /// Decide whether the departure of `caller_key` owes a remote Unsubscribe (the full
+    /// `due` decision of spec `leaveKey`); `lease_alive` reports whether any residual
+    /// upstream peer lease is alive at [`SubscriptionState::now_ms`].
+    ///
+    /// A peer-dependent member follows spec `stopDue` unchanged (independent of
+    /// `lease_alive` and `active_stop`). When a v4 direct last holder departs on a remote
+    /// topic, a stop is owed iff a residual peer lease is alive and no non-superseded
+    /// Unsubscribe is already open.
+    ///
+    /// Ask before removing the holder from the table, just as with
+    /// [`SubscriptionState::is_expiry_stop_due`]:
+    ///
+    /// ```
+    /// use up_subscription_core::{
+    ///     ExpiryWindow, RelayVersion, SubscriberHolder, SubscriptionState, TopicPolicy,
+    ///     TopicRelation,
+    /// };
+    /// # fn main() -> Result<(), Box<dyn core::error::Error>> {
+    /// let policy = TopicPolicy { version: RelayVersion::V4, remote: true, indefinite: true };
+    /// let mut parts = SubscriptionState::<2>::new(0).into_parts();
+    /// parts.holders.upsert(SubscriberHolder {
+    ///     client_id: 2,
+    ///     caller_key: 2,
+    ///     uses_peer: false,
+    ///     remote_forwarding: false,
+    ///     status: TopicRelation::Active,
+    ///     window: ExpiryWindow::unbounded(),
+    ///     last_sample_ms: None,
+    /// })?;
+    /// let state = SubscriptionState::from_parts(parts)?;
+    ///
+    /// // Direct last holder with no residual peer lease: no stop owed.
+    /// assert!(!state.is_leave_stop_due(policy, 2, false));
+    /// // Direct last holder with alive residual peer lease and no open stop: stop owed.
+    /// assert!(state.is_leave_stop_due(policy, 2, true));
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[must_use]
+    pub fn is_leave_stop_due(
+        &self,
+        policy: TopicPolicy,
+        caller_key: u64,
+        lease_alive: bool,
+    ) -> bool {
+        let stop_open = matches!(
+            &self.parts.active_stop,
+            Some(a) if !matches!(a.lifecycle, AttemptPhase::Superseded)
+        );
+        let direct = if lease_alive & !stop_open {
+            DirectRelease::ResidualLease
+        } else {
+            DirectRelease::NotNeeded
+        };
+        self.parts
+            .holders
+            .is_leave_stop_due(policy, caller_key, direct)
     }
 
     /// Decide the single v4 Unsubscribe owed when the last holder expires at `now_ms`

@@ -447,9 +447,69 @@ fn table_queries(check: Check) {
         "narrow does not cover",
         !t.covers_peer_demand(0, window(Some(40), Some(10))),
     );
-    check("not last active", !t.is_stop_due(V4_REMOTE, 1));
-    let _ = t.remove(2);
-    check("last active owes stop", t.is_stop_due(V4_REMOTE, 1));
+    let mut parts = SubscriptionState::<4>::new(0).into_parts();
+    parts.holders = t;
+    let Ok(s_both) = SubscriptionState::from_parts(parts) else {
+        check("state from holders", false);
+        return;
+    };
+    check("not last active", !s_both.is_leave_stop_due(V4_REMOTE, 1, false));
+    check(
+        "not last direct with lease",
+        !s_both.is_leave_stop_due(V4_REMOTE, 2, true),
+    );
+    let mut parts = s_both.into_parts();
+    let _ = parts.holders.remove(2);
+    let Ok(s_peer) = SubscriptionState::from_parts(parts) else {
+        check("state peer only", false);
+        return;
+    };
+    check("last active owes stop", s_peer.is_leave_stop_due(V4_REMOTE, 1, false));
+    let mut parts = s_peer.into_parts();
+    let _ = parts.holders.remove(1);
+    check("join direct b", parts.holders.upsert(b).is_ok());
+    let Ok(s_direct) = SubscriptionState::from_parts(parts) else {
+        check("state direct only", false);
+        return;
+    };
+    check(
+        "direct last alone no stop",
+        !s_direct.is_leave_stop_due(V4_REMOTE, 2, false),
+    );
+    check(
+        "direct last with live lease owes stop",
+        s_direct.is_leave_stop_due(V4_REMOTE, 2, true),
+    );
+    if let Some(live_stop) =
+        s_direct.plan_attempt(RelayKind::Unsubscribe, TIMING, ExpiryWindow::unbounded())
+    {
+        let mut parts = s_direct.into_parts();
+        parts.active_stop = Some(live_stop);
+        parts.next_attempt_id = 1;
+        parts.sequence = 1;
+        let Ok(s_open) = SubscriptionState::from_parts(parts) else {
+            check("state open stop", false);
+            return;
+        };
+        check(
+            "open stop blocks direct release",
+            !s_open.is_leave_stop_due(V4_REMOTE, 2, true),
+        );
+        let mut parts = s_open.into_parts();
+        if let Some(stop) = parts.active_stop.as_mut() {
+            stop.supersede();
+        }
+        let Ok(s_sup) = SubscriptionState::from_parts(parts) else {
+            check("state superseded stop", false);
+            return;
+        };
+        check(
+            "superseded stop allows direct release",
+            s_sup.is_leave_stop_due(V4_REMOTE, 2, true),
+        );
+    } else {
+        check("plan direct stop", false);
+    }
     check(
         "sample due first time",
         a.is_sample_due(RelayVersion::V4, 0),

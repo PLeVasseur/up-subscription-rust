@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0
 import UpSubscriptionCore.Equality
+import UpSubscriptionCore.LastHolder
 import UpSubscriptionCore.Relay
 import UpSubscriptionCore.State
 import UpSubscriptionCore.Witness
@@ -267,17 +268,6 @@ theorem holder_table_covers_peer_demand_refines {H : Std.Usize} (p : Policy) (s 
         (s.demand p).all fun h => covers (absOptions shared) h.options) :=
   HolderTable_covers_peer_demand_spec p s uriOf table now_ms shared hs hagree
 
-theorem holder_table_is_stop_due_refines {H : Std.Usize} (p : Policy) (s : State)
-    (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (table : holders.HolderTable H)
-    (policy : relay.TopicPolicy) (key : Std.U64) (hs : s.holders = absHolders uriOf table)
-    (hagree : TableAgree p uriOf table) (hp : PolicyMatches policy p) :
-    holders.HolderTable.impl.is_stop_due table policy key =
-      ok (p.usesPeer (uriOf key) &&
-        stopDue p (((s.holders.find? (·.uri == uriOf key)).map Holder.status).getD .off)
-          (s.holders.find? (·.uri == uriOf key)).isSome
-          (s.holders.filter (·.uri != uriOf key)).isEmpty) :=
-  HolderTable_is_stop_due_refines p s uriOf hinj table policy key hs hagree hp
-
 theorem holder_table_upsert_refines {H : Std.Usize} (p : Policy) (uriOf : Std.U64 → Uri)
     (hinj : Function.Injective uriOf) (table : holders.HolderTable H)
     (incoming : holders.SubscriberHolder) (hagree : TableAgree p uriOf table)
@@ -417,6 +407,51 @@ theorem subscription_state_plan_attempt_refines {H : Std.Usize} (p : Policy)
       ∀ a, out = some a →
         absCall a = newCall p s (absKind kind) (absOptions w) :=
   SubscriptionState_plan_attempt_spec p uriOf r s h kind timing w ht hr
+
+theorem subscription_state_is_leave_stop_due_refines {H : Std.Usize} (p : Policy)
+    (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (r : state.SubscriptionState H)
+    (s : State) (h : Refines p uriOf r s) (policy : relay.TopicPolicy) (hp : PolicyMatches policy p)
+    (key : Std.U64) (lease_alive : Bool)
+    (hlease : lease_alive = s.leases.any (alive s.now ·.options)) :
+    state.SubscriptionState.impl.is_leave_stop_due r policy key lease_alive =
+      ok (if p.usesPeer (uriOf key) then
+        stopDue p (((s.holders.find? (·.uri == uriOf key)).map Holder.status).getD .off)
+          (s.holders.find? (·.uri == uriOf key)).isSome
+          (s.holders.filter (·.uri != uriOf key)).isEmpty
+      else
+        p.version == .v4 && p.remote && (s.holders.find? (·.uri == uriOf key)).isSome &&
+          (s.holders.filter (·.uri != uriOf key)).isEmpty &&
+          s.leases.any (alive s.now ·.options) &&
+          !s.calls.any (fun c => c.kind == .stop && c.phase != .superseded)) :=
+  SubscriptionState_is_leave_stop_due_refines p uriOf hinj r s h policy hp key lease_alive hlease
+
+theorem subscription_state_is_leave_stop_due_leave_key {H : Std.Usize} (p : Policy)
+    (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (r : state.SubscriptionState H)
+    (s : State) (h : Refines p uriOf r s) (policy : relay.TopicPolicy) (hp : PolicyMatches policy p)
+    (key : Std.U64) (lease_alive : Bool)
+    (hlease : lease_alive = s.leases.any (alive s.now ·.options))
+    (htopic : validTopic p.version p.topic = true)
+    (hends : (p.remote && !p.endpointsValid) = false) :
+    ∃ due,
+      state.SubscriptionState.impl.is_leave_stop_due r policy key lease_alive = ok due ∧
+      leaveKey p s (some (uriOf key)) =
+        (let t := retire p (persist p s (s.holders.filter (·.uri != uriOf key)) true)
+         let u := if due then issue p t .stop {} else t
+         { u with log := u.log ++ [.ok] }) :=
+  SubscriptionState_is_leave_stop_due_leaveKey p uriOf hinj r s h policy hp key lease_alive hlease htopic hends
+
+theorem last_holder_direct_residual_lease_regression :
+    LastHolder.policy.remote = true ∧ LastHolder.policy.usesPeer LastHolder.direct = false ∧
+    LastHolder.alone.holders = LastHolder.mixed.holders ∧
+    LastHolder.observe LastHolder.alone = (1, true, false, false, 0, 0, true, false) ∧
+    LastHolder.observe LastHolder.mixed = (1, true, true, true, 1, 2, true, true) ∧
+    LastHolder.rustAlone.parts.holders = LastHolder.rustMixed.parts.holders ∧
+    state.SubscriptionState.impl.is_leave_stop_due LastHolder.rustAlone LastHolder.rustPolicy 2#u64 false = ok false ∧
+    state.SubscriptionState.impl.is_leave_stop_due LastHolder.rustMixed LastHolder.rustPolicy 2#u64 true = ok true :=
+  ⟨LastHolder.alone_mixed_same_holders.1, LastHolder.alone_mixed_same_holders.2.1,
+    LastHolder.alone_mixed_same_holders.2.2, LastHolder.observe_alone, LastHolder.observe_mixed,
+    LastHolder.rust_alone_vs_mixed_leave_stop.1, LastHolder.rust_alone_vs_mixed_leave_stop.2.1,
+    LastHolder.rust_alone_vs_mixed_leave_stop.2.2⟩
 
 theorem subscription_state_is_expiry_stop_due_refines {H : Std.Usize} (p : Policy)
     (uriOf : Std.U64 → Uri) (r : state.SubscriptionState H) (s : State) (h : Refines p uriOf r s)

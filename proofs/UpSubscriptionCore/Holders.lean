@@ -415,25 +415,58 @@ theorem map_peer_spec (p : Policy) (uriOf : Std.U64 → Uri)
       cases hh
       exact ⟨hag.usesPeer, hag.forwarding⟩
 
-/-- The departure decision of spec `leaveKey` for canonical key `uriOf caller_key`:
-`p.usesPeer k && stopDue p ((member.map Holder.status).getD .off) member.isSome last`, where
-`member` is the departing row and `last` says no other row remains. -/
-def leaveDue (p : Policy) (rows : List Holder) (k : Uri) : Bool :=
-  let member := rows.find? (·.uri == k)
-  let others := rows.filter (·.uri != k)
-  p.usesPeer k && stopDue p ((member.map Holder.status).getD .off) member.isSome others.isEmpty
+/-- The full departure stop decision of spec `leaveKey` for canonical key `k`,
+covering both peer-dependent callers (`stopDue`) and v4 direct last holders with an
+unstopped live residual peer lease. -/
+def leaveDue (p : Policy) (s : State) (k : Uri) : Bool :=
+  let member := s.holders.find? (·.uri == k)
+  let last := (s.holders.filter (·.uri != k)).isEmpty
+  let leaseAlive := s.leases.any (alive s.now ·.options)
+  let stopOpen := s.calls.any (fun c => c.kind == .stop && c.phase != .superseded)
+  match member with
+  | none => false
+  | some h =>
+    if p.usesPeer h.uri then
+      stopDue p h.status true last
+    else
+      p.version == .v4 && p.remote && last && leaseAlive && !stopOpen
 
-/-- `leaveDue` is exactly the stop decision inside `leaveKey` for a departing peer-dependent
-holder on a valid topic and endpoints. -/
+/-- `leaveDue` equals the inline branch inside spec `leaveKey` for every canonical key `k`
+(peer-dependent or direct, member or non-member). -/
+theorem leaveDue_eq_spec (p : Policy) (s : State) (k : Uri) :
+    leaveDue p s k =
+      (if p.usesPeer k then
+        stopDue p (((s.holders.find? (·.uri == k)).map Holder.status).getD .off)
+          (s.holders.find? (·.uri == k)).isSome
+          (s.holders.filter (·.uri != k)).isEmpty
+      else
+        p.version == .v4 && p.remote && (s.holders.find? (·.uri == k)).isSome &&
+          (s.holders.filter (·.uri != k)).isEmpty &&
+          s.leases.any (alive s.now ·.options) &&
+          !s.calls.any (fun c => c.kind == .stop && c.phase != .superseded)) := by
+  unfold leaveDue
+  cases hm : s.holders.find? (·.uri == k) with
+  | none =>
+    by_cases hp : p.usesPeer k = true <;> simp [hp, stopDue]
+  | some h =>
+    have huri : h.uri = k := by
+      have hpred := List.find?_some hm
+      simpa [beq_iff_eq] using hpred
+    simp only [Option.map_some, Option.getD_some, Option.isSome_some, huri]
+    by_cases hp : p.usesPeer k = true <;> simp [hp]
+
+/-- `leaveDue` is the exact stop decision inside `leaveKey` for every canonical key `k`
+(peer-dependent or direct, member or non-member) on a valid topic and endpoints, without
+assuming `p.usesPeer k = true`. -/
 theorem leaveKey_uses_leaveDue (p : Policy) (s : State) (k : Uri)
     (htopic : validTopic p.version p.topic = true)
-    (hends : (p.remote && !p.endpointsValid) = false)
-    (hpeer : p.usesPeer k = true) :
+    (hends : (p.remote && !p.endpointsValid) = false) :
     leaveKey p s (some k) =
       (let t := retire p (persist p s (s.holders.filter (·.uri != k)) true)
-       let u := if leaveDue p s.holders k then issue p t .stop {} else t
+       let u := if leaveDue p s k then issue p t .stop {} else t
        { u with log := u.log ++ [.ok] }) := by
-  simp [leaveKey, leaveDue, htopic, hends, hpeer]
+  rw [leaveDue_eq_spec]
+  simp [leaveKey, htopic, hends]
 
 
 /-! ## Construction, size and lookup -/
@@ -815,57 +848,52 @@ theorem other_any (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (k
     · have hne : uriOf h.caller_key ≠ uriOf key := fun he => hk (hinj he)
       simp [slotHits, absHolder, hk, hne]
 
-theorem HolderTable_is_stop_due_spec {H : Std.Usize} (p : Policy) (s : State) (uriOf : Std.U64 → Uri)
-    (hinj : Function.Injective uriOf) (table : holders.HolderTable H) (policy : relay.TopicPolicy)
-    (key : Std.U64)
+theorem HolderTable_is_leave_stop_due_spec {H : Std.Usize} (p : Policy) (s : State)
+    (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (table : holders.HolderTable H)
+    (policy : relay.TopicPolicy) (key : Std.U64) (direct : holders.DirectRelease)
     (hs : s.holders = absHolders uriOf table)
     (hagree : TableAgree p uriOf table)
-    (hp : PolicyMatches policy p) :
-    holders.HolderTable.impl.is_stop_due table policy key = ok (leaveDue p s.holders (uriOf key)) := by
+    (hp : PolicyMatches policy p)
+    (hdirect : (match direct with | .ResidualLease => true | .NotNeeded => false) =
+      (s.leases.any (alive s.now ·.options) &&
+        !s.calls.any (fun c => c.kind == .stop && c.phase != .superseded))) :
+    holders.HolderTable.impl.is_leave_stop_due table policy key direct =
+      ok (leaveDue p s (uriOf key)) := by
   obtain ⟨found, hfound, hfoundEq, hmem⟩ := HolderTable_find_spec uriOf hinj table key
-  unfold holders.HolderTable.impl.is_stop_due leaveDue
+  unfold holders.HolderTable.impl.is_leave_stop_due leaveDue
   rw [any_slot_eq]
   simp only [bind_ok, hfound]
-  rw [hs, ← hfoundEq]
-  have hlastEq' : (decide ¬((rowsOf table.slots).any (slotHits · (.Other key))) = true) =
+  have hlastEq : (!((rowsOf table.slots).any (slotHits · (.Other key)))) =
       ((absHolders uriOf table).filter (·.uri != uriOf key)).isEmpty := by
     rw [absHolders_eq, ← other_any uriOf hinj key]
+  have hrem :
+      (if (rowsOf table.slots).any (slotHits · (.Other key)) = true then
+        ok holders.RemainingHolders.HasOther
+       else ok holders.RemainingHolders.Last : Result holders.RemainingHolders) =
+      ok (if ((absHolders uriOf table).filter (·.uri != uriOf key)).isEmpty then
+        holders.RemainingHolders.Last else holders.RemainingHolders.HasOther) := by
+    rw [← hlastEq]
     cases (rowsOf table.slots).any (slotHits · (.Other key)) <;> rfl
-  rw [hlastEq']
+  rw [hrem]
+  simp only [bind_ok]
+  rw [hs, ← hfoundEq]
   generalize ((absHolders uriOf table).filter (·.uri != uriOf key)).isEmpty = last
   cases found with
   | none =>
-    simp [holders.is_slot_stop_due, stopDue]
+    cases last <;> simp [holders.is_slot_stop_due]
   | some h =>
     have hmemh := hmem h rfl
     have hag := hagree (some h) hmemh h rfl
-    -- The found row carries the departing key.
-    have hkey : uriOf h.caller_key = uriOf key := by
-      have := hfoundEq
-      simp only [Option.map_some] at this
-      have hf := List.find?_some this.symm
-      simpa [absHolder] using hf
-    simp only [holders.is_slot_stop_due, Option.map_some, Option.getD_some, Option.isSome_some,
-      stopDue, absHolder]
-    rw [← hkey, ← hag.usesPeer, ← hp.remote, ← hp.version]
-    cases h.status <;> cases policy.version <;> cases h.uses_peer <;> cases policy.remote <;>
-      cases last <;> simp [absRelation, absVersion]
-
-
-/-- The departure decision of `is_stop_due` written out against the frozen spec's `stopDue`. -/
-theorem HolderTable_is_stop_due_refines {H : Std.Usize} (p : Policy) (s : State)
-    (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (table : holders.HolderTable H)
-    (policy : relay.TopicPolicy) (key : Std.U64)
-    (hs : s.holders = absHolders uriOf table)
-    (hagree : TableAgree p uriOf table)
-    (hp : PolicyMatches policy p) :
-    holders.HolderTable.impl.is_stop_due table policy key =
-      ok (p.usesPeer (uriOf key) &&
-        stopDue p (((s.holders.find? (·.uri == uriOf key)).map Holder.status).getD .off)
-          (s.holders.find? (·.uri == uriOf key)).isSome
-          (s.holders.filter (·.uri != uriOf key)).isEmpty) := by
-  rw [HolderTable_is_stop_due_spec p s uriOf hinj table policy key hs hagree hp]
-  rfl
+    simp only [holders.is_slot_stop_due, Option.map_some, absHolder, stopDue]
+    rw [← hag.usesPeer, ← hp.remote, ← hp.version]
+    cases h.uses_peer with
+    | true =>
+      cases last <;> cases h.status <;> cases policy.version <;> cases policy.remote <;>
+        simp [absRelation, absVersion]
+    | false =>
+      rw [Bool.and_assoc, Bool.and_assoc, ← hdirect]
+      cases last <;> cases policy.version <;> cases policy.remote <;> cases direct <;>
+        simp [absVersion]
 
 /-! ## Rewriting every cell (`edit_slots`) -/
 

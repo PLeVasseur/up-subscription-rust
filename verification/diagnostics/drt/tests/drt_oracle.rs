@@ -60,7 +60,7 @@ fn drt_corpus_and_comparator_negative_control() -> Result<(), String> {
         ("sample rf=0", "sample ", 2, "0"),
         ("sample due=1", "sample ", 3, "1"),
         ("sample due=0", "sample ", 3, "0"),
-        // holders: col 2=upserts, 4=empty, 6=hasPeer, 9=covers, 10=stopDue
+        // holders: col 2=upserts, 4=empty, 6=hasPeer, 9=covers
         ("holders full refusal", "holders ", 2, "11110"),
         ("holders full renewal", "holders ", 2, "11111"),
         ("holders empty", "holders ", 4, "1"),
@@ -69,17 +69,17 @@ fn drt_corpus_and_comparator_negative_control() -> Result<(), String> {
         ("holders no peer demand", "holders ", 6, "0"),
         ("holders covers", "holders ", 9, "1"),
         ("holders uncovered", "holders ", 9, "0"),
-        ("holders stop due", "holders ", 10, "1"),
-        ("holders stop not due", "holders ", 10, "0"),
-        // state: col 2=liveId, 3=debt, 4=needs, 9=plan, 10=expStopDue
+        // state: col 2=liveId, 3=debt, 4=needs, 9=plan, 10=leaveStopDue, 11=expStopDue
         ("state no live start", "state ", 2, "-"),
         ("state has debt", "state ", 3, "1"),
         ("state no debt", "state ", 3, "0"),
         ("state needs start", "state ", 4, "1"),
         ("state covered", "state ", 4, "0"),
         ("state plan overflow", "state ", 9, "none"),
-        ("state expiry stop due", "state ", 10, "1"),
-        ("state expiry stop not due", "state ", 10, "0"),
+        ("state leave stop due", "state ", 10, "1"),
+        ("state leave stop not due", "state ", 10, "0"),
+        ("state expiry stop due", "state ", 11, "1"),
+        ("state expiry stop not due", "state ", 11, "0"),
     ];
     for &(label, prefix, col, expected) in col_checks {
         if !has_col(&corpus, prefix, col, expected) {
@@ -93,14 +93,25 @@ fn drt_corpus_and_comparator_negative_control() -> Result<(), String> {
         ("relay accepted v3", "relay ", 7, "ok:3:"),
         ("relay accepted v4", "relay ", 7, "ok:4:"),
         ("state plan ok", "state ", 9, "ok:"),
-        ("state reset ok", "state ", 27, "ok:"),
-        ("state reset perm", "state ", 27, "perm:"),
-        ("state reset exhausted", "state ", 27, "exhausted:"),
+        ("state reset ok", "state ", 28, "ok:"),
+        ("state reset perm", "state ", 28, "perm:"),
+        ("state reset exhausted", "state ", 28, "exhausted:"),
     ];
     for &(label, prefix, col, expected_prefix) in prefix_checks {
         if !has_col_prefix(&corpus, prefix, col, expected_prefix) {
             return Err(format!(
                 "DRT corpus coverage gap: no verdict matched '{label}' ({prefix} col[{col}] starts with {expected_prefix})"
+            ));
+        }
+    }
+
+    // Verify direct last-holder residual-lease boundary vectors (`state_003` alone vs `state_004` mixed).
+    for (id, expected) in [("state_003", "0"), ("state_004", "1")] {
+        let found = corpus.iter().find(|c| c.id == id);
+        let actual = found.and_then(|c| c.rust_verdict.split_whitespace().nth(10));
+        if actual != Some(expected) {
+            return Err(format!(
+                "DRT direct last-holder vector {id} expected leaveStopDue={expected}, got {actual:?}"
             ));
         }
     }

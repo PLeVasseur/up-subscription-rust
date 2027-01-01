@@ -155,27 +155,125 @@ fn holder_table_operations() {
 fn stop_decisions_use_membership_and_survivors() {
     let w = window(None, None);
     let peer = |k, status| holder(k, true, status, w);
-    for (status, alone, with_survivor_v3, with_survivor_v4) in [
-        (TopicRelation::Active, true, false, false),
-        (TopicRelation::Pending, true, true, false),
-        (TopicRelation::Off, false, false, false),
-    ] {
-        assert_eq!(table(&[peer(1, status)]).is_stop_due(V4_REMOTE, 1), alone);
-        let shared = table(&[peer(1, status), holder(2, false, TopicRelation::Active, w)]);
-        assert_eq!(shared.is_stop_due(V3_REMOTE, 1), with_survivor_v3);
-        assert_eq!(shared.is_stop_due(V4_REMOTE, 1), with_survivor_v4);
+    let state_with = |rows: &[SubscriberHolder], stop_phase: Option<AttemptPhase>| {
+        let mut parts = base(0, 1, 5, table(rows));
+        parts.active_stop = stop_phase.map(|ph| attempt_in(RelayKind::Unsubscribe, ph, 1, 4));
+        state(parts)
+    };
+    // Peer branch is preserved identically regardless of `lease_alive` or `active_stop`.
+    for lease_alive in [false, true] {
+        for stop_phase in [
+            None,
+            Some(AttemptPhase::Live),
+            Some(AttemptPhase::TimedOut),
+            Some(AttemptPhase::Queued),
+            Some(AttemptPhase::Superseded),
+        ] {
+            for (status, alone, with_survivor_v3, with_survivor_v4) in [
+                (TopicRelation::Active, true, false, false),
+                (TopicRelation::Pending, true, true, false),
+                (TopicRelation::Off, false, false, false),
+            ] {
+                assert_eq!(
+                    state_with(&[peer(1, status)], stop_phase).is_leave_stop_due(
+                        V4_REMOTE,
+                        1,
+                        lease_alive
+                    ),
+                    alone
+                );
+                let shared = state_with(
+                    &[peer(1, status), holder(2, false, TopicRelation::Active, w)],
+                    stop_phase,
+                );
+                assert_eq!(
+                    shared.is_leave_stop_due(V3_REMOTE, 1, lease_alive),
+                    with_survivor_v3
+                );
+                assert_eq!(
+                    shared.is_leave_stop_due(V4_REMOTE, 1, lease_alive),
+                    with_survivor_v4
+                );
+            }
+            let lone = state_with(&[peer(1, TopicRelation::Active)], stop_phase);
+            assert!(!lone.is_leave_stop_due(V4_REMOTE, 9, lease_alive));
+            assert!(!lone.is_leave_stop_due(
+                TopicPolicy {
+                    remote: false,
+                    ..V4_REMOTE
+                },
+                1,
+                lease_alive
+            ));
+        }
     }
-    let lone = table(&[peer(1, TopicRelation::Active)]);
-    assert!(!lone.is_stop_due(V4_REMOTE, 9));
-    assert!(!lone.is_stop_due(
+}
+
+#[test]
+fn direct_last_holder_residual_lease_leave_stop_decision() {
+    let w = window(None, None);
+    let direct_row = |status| holder(2, false, status, w);
+    let state_with = |rows: &[SubscriberHolder], stop_phase: Option<AttemptPhase>| {
+        let mut parts = base(0, 1, 5, table(rows));
+        parts.active_stop = stop_phase.map(|ph| attempt_in(RelayKind::Unsubscribe, ph, 1, 4));
+        state(parts)
+    };
+
+    // Direct last holder with no residual peer lease (`alone`): NO stop;
+    // with alive residual peer lease and no open stop (`mixed`): STOP OWED
+    // regardless of the departing direct holder's own relation status.
+    for status in [
+        TopicRelation::Off,
+        TopicRelation::Pending,
+        TopicRelation::Active,
+    ] {
+        let alone_or_mixed = state_with(&[direct_row(status)], None);
+        assert!(!alone_or_mixed.is_leave_stop_due(V4_REMOTE, 2, false));
+        assert!(alone_or_mixed.is_leave_stop_due(V4_REMOTE, 2, true));
+    }
+
+    let direct = direct_row(TopicRelation::Active);
+    let alone_or_mixed = state_with(&[direct], None);
+
+    // Outstanding non-superseded stop blocks a duplicate stop on direct last holder.
+    for open_phase in [
+        AttemptPhase::Live,
+        AttemptPhase::TimedOut,
+        AttemptPhase::Queued,
+    ] {
+        let with_open_stop = state_with(&[direct], Some(open_phase));
+        assert!(!with_open_stop.is_leave_stop_due(V4_REMOTE, 2, true));
+        assert!(!with_open_stop.is_leave_stop_due(V4_REMOTE, 2, false));
+    }
+
+    // Superseded stop does NOT satisfy the residual lease: stop IS still owed.
+    let with_superseded_stop = state_with(&[direct], Some(AttemptPhase::Superseded));
+    assert!(with_superseded_stop.is_leave_stop_due(V4_REMOTE, 2, true));
+    assert!(!with_superseded_stop.is_leave_stop_due(V4_REMOTE, 2, false));
+
+    // Any surviving holder (direct or peer) blocks the v4 stop.
+    let with_direct_survivor =
+        state_with(&[direct, holder(3, false, TopicRelation::Active, w)], None);
+    assert!(!with_direct_survivor.is_leave_stop_due(V4_REMOTE, 2, true));
+    let with_peer_survivor = state_with(&[direct, holder(1, true, TopicRelation::Active, w)], None);
+    assert!(!with_peer_survivor.is_leave_stop_due(V4_REMOTE, 2, true));
+
+    // V3, local topic (`remote = false`), and non-member never fire the v4 direct-last release.
+    assert!(!alone_or_mixed.is_leave_stop_due(V3_REMOTE, 2, true));
+    assert!(!alone_or_mixed.is_leave_stop_due(
         TopicPolicy {
             remote: false,
             ..V4_REMOTE
         },
-        1
+        2,
+        true
     ));
-    assert!(!table(&[holder(1, false, TopicRelation::Active, w)]).is_stop_due(V4_REMOTE, 1));
+    assert!(!alone_or_mixed.is_leave_stop_due(V4_REMOTE, 99, true));
+}
 
+#[test]
+fn sampling_honours_period_only_across_forwarding_boundary_in_v4() {
+    let w = window(None, None);
     // Sampling honours the period only across a forwarding boundary in v4.
     let mut h = holder(1, true, TopicRelation::Active, window(None, Some(10)));
     assert!(h.is_sample_due(RelayVersion::V4, 0));
@@ -197,11 +295,7 @@ fn stop_decisions_use_membership_and_survivors() {
         ..h
     }
     .is_sample_due(RelayVersion::V4, u64::MAX));
-    assert!(SubscriberHolder {
-        window: window(None, None),
-        ..h
-    }
-    .is_sample_due(RelayVersion::V4, 100));
+    assert!(SubscriberHolder { window: w, ..h }.is_sample_due(RelayVersion::V4, 100));
 }
 
 #[test]

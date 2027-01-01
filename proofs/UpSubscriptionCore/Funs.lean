@@ -441,7 +441,7 @@ def holders.HolderSlot.Insts.CoreMarkerCopy : core.marker.Copy
 def holders.EMPTY_SLOT : holders.HolderSlot := { holder := none }
 
 /-- [up_subscription_core::holders::slot_at]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 319:0-324:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 347:0-352:1 -/
 def holders.slot_at
   {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize) :
   Result (Option holders.SubscriberHolder)
@@ -571,7 +571,7 @@ impl_def holders.HolderTable.Insts.CoreCmpEq (H : Std.Usize) : core.cmp.Eq
 }
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::new]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 356:4-360:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 384:4-388:5
     Visibility: public -/
 def holders.HolderTable.impl.new
   (H : Std.Usize) : Result (holders.HolderTable H) := do
@@ -771,30 +771,46 @@ def holders.map_peer
     else ok slot
 
 /-- [up_subscription_core::holders::is_slot_stop_due]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 274:0-287:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 290:0-315:1 -/
 def holders.is_slot_stop_due
   (slot : Option holders.SubscriberHolder) (policy : relay.TopicPolicy)
-  (last : Bool) :
+  (remaining : holders.RemainingHolders) (direct : holders.DirectRelease) :
   Result Bool
   := do
+  let last ←
+    match remaining with
+    | holders.RemainingHolders.Last => ok true
+    | holders.RemainingHolders.HasOther => ok false
   match slot with
   | none => ok false
   | some h =>
-    let last1 ←
-      match h.status with
-      | relay.TopicRelation.Off => ok false
-      | relay.TopicRelation.Pending =>
-        do
-        let b ←
-          match policy.version with
-          | relay.RelayVersion.V3 => ok true
-          | relay.RelayVersion.V4 => ok false
-        ok (b || last)
-      | relay.TopicRelation.Active => ok last
-    ok ((h.uses_peer && policy.remote) && last1)
+    if h.uses_peer
+    then
+      let last1 ←
+        match h.status with
+        | relay.TopicRelation.Off => ok false
+        | relay.TopicRelation.Pending =>
+          do
+          let b ←
+            match policy.version with
+            | relay.RelayVersion.V3 => ok true
+            | relay.RelayVersion.V4 => ok false
+          ok (b || last)
+        | relay.TopicRelation.Active => ok last
+      ok (policy.remote && last1)
+    else
+      let b ←
+        match policy.version with
+        | relay.RelayVersion.V3 => ok false
+        | relay.RelayVersion.V4 => ok true
+      let b1 ←
+        match direct with
+        | holders.DirectRelease.NotNeeded => ok false
+        | holders.DirectRelease.ResidualLease => ok true
+      ok (((b && policy.remote) && last) && b1)
 
 /-- [up_subscription_core::holders::slot_hits_keyed]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 300:0-308:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 328:0-336:1 -/
 def holders.slot_hits_keyed
   (slot : Option holders.SubscriberHolder) (test : holders.SlotTest) :
   Result Bool
@@ -808,7 +824,7 @@ def holders.slot_hits_keyed
     ok (¬ b)
 
 /-- [up_subscription_core::holders::slot_hits]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 291:0-297:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 319:0-325:1 -/
 def holders.slot_hits
   (slot : Option holders.SubscriberHolder) (test : holders.SlotTest) :
   Result Bool
@@ -820,7 +836,7 @@ def holders.slot_hits
   | holders.SlotTest.Uncovered _ => holders.slot_hits_keyed slot test
 
 /-- [up_subscription_core::holders::edit_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 310:0-316:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 338:0-344:1 -/
 def holders.edit_slot
   (slot : Option holders.SubscriberHolder) (edit : holders.SlotEdit) :
   Result (Option holders.SubscriberHolder)
@@ -831,7 +847,7 @@ def holders.edit_slot
   | holders.SlotEdit.SetPeer relation => holders.map_peer slot relation
 
 /-- [up_subscription_core::holders::put_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 327:0-331:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 355:0-359:1 -/
 def holders.put_slot
   {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize)
   (slot : Option holders.SubscriberHolder) :
@@ -849,7 +865,7 @@ def holders.put_slot
     ok (to_slice_mut_back s1)
 
 /-- [up_subscription_core::holders::any_slot]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 337:4-340:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:4-368:5 -/
 @[rust_loop_body]
 def holders.any_slot_loop.body
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -865,7 +881,7 @@ def holders.any_slot_loop.body
   else ok (done hit)
 
 /-- [up_subscription_core::holders::any_slot]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 337:4-340:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:4-368:5 -/
 @[rust_loop]
 def holders.any_slot_loop
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -877,7 +893,7 @@ def holders.any_slot_loop
     (hit, index)
 
 /-- [up_subscription_core::holders::any_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 334:0-342:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 362:0-370:1 -/
 @[reducible]
 def holders.any_slot
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -887,7 +903,7 @@ def holders.any_slot
   holders.any_slot_loop slots test false 0#usize
 
 /-- [up_subscription_core::holders::edit_slots]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 347:4-351:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 375:4-379:5 -/
 @[rust_loop_body]
 def holders.edit_slots_loop.body
   {H : Std.Usize} (edit : holders.SlotEdit)
@@ -905,7 +921,7 @@ def holders.edit_slots_loop.body
   else ok (done slots)
 
 /-- [up_subscription_core::holders::edit_slots]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 347:4-351:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 375:4-379:5 -/
 @[rust_loop]
 def holders.edit_slots_loop
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -917,7 +933,7 @@ def holders.edit_slots_loop
     (slots, index)
 
 /-- [up_subscription_core::holders::edit_slots]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 345:0-352:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 373:0-380:1 -/
 @[reducible]
 def holders.edit_slots
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -927,7 +943,7 @@ def holders.edit_slots
   holders.edit_slots_loop slots edit 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:8-368:9 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:8-396:9 -/
 @[rust_loop_body]
 def holders.HolderTable.impl.find_loop.body
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64)
@@ -944,7 +960,7 @@ def holders.HolderTable.impl.find_loop.body
   else ok (done found)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:8-368:9 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:8-396:9 -/
 @[rust_loop]
 def holders.HolderTable.impl.find_loop
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64)
@@ -957,7 +973,7 @@ def holders.HolderTable.impl.find_loop
     (found, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 362:4-370:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 390:4-398:5 -/
 @[reducible]
 def holders.HolderTable.impl.find
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64) :
@@ -966,7 +982,7 @@ def holders.HolderTable.impl.find
   holders.HolderTable.impl.find_loop self key none 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 377:8-382:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 405:8-410:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.len_loop.body
@@ -987,7 +1003,7 @@ def holders.HolderTable.impl.len_loop.body
   else ok (done count)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 377:8-382:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 405:8-410:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.len_loop
@@ -1001,7 +1017,7 @@ def holders.HolderTable.impl.len_loop
     (count, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 374:4-384:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 402:4-412:5
     Visibility: public -/
 @[reducible]
 def holders.HolderTable.impl.len
@@ -1009,7 +1025,7 @@ def holders.HolderTable.impl.len
   holders.HolderTable.impl.len_loop self 0#usize 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::is_empty]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 388:4-390:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 416:4-418:5
     Visibility: public -/
 def holders.HolderTable.impl.is_empty
   {H : Std.Usize} (self : holders.HolderTable H) : Result Bool := do
@@ -1017,7 +1033,7 @@ def holders.HolderTable.impl.is_empty
   ok (i = 0#usize)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::read_status]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:4-398:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 421:4-426:5
     Visibility: public -/
 def holders.HolderTable.impl.read_status
   {H : Std.Usize} (self : holders.HolderTable H) (caller_key : Std.U64) :
@@ -1029,14 +1045,14 @@ def holders.HolderTable.impl.read_status
   | some holder => ok holder.status
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::has_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 402:4-404:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 430:4-432:5
     Visibility: public -/
 def holders.HolderTable.impl.has_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) : Result Bool := do
   holders.any_slot self.slots holders.SlotTest.Peer
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::has_alive_holder]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 408:4-410:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 436:4-438:5
     Visibility: public -/
 def holders.HolderTable.impl.has_alive_holder
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64) :
@@ -1045,7 +1061,7 @@ def holders.HolderTable.impl.has_alive_holder
   holders.any_slot self.slots (holders.SlotTest.Alive now_ms)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 416:8-419:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 444:8-447:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.aggregate_peer_demand_loop.body
@@ -1063,7 +1079,7 @@ def holders.HolderTable.impl.aggregate_peer_demand_loop.body
   else ok (done merged)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 416:8-419:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 444:8-447:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.aggregate_peer_demand_loop
@@ -1078,7 +1094,7 @@ def holders.HolderTable.impl.aggregate_peer_demand_loop
     (merged, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 413:4-428:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 441:4-456:5
     Visibility: public -/
 def holders.HolderTable.impl.aggregate_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) (policy : relay.TopicPolicy) :
@@ -1094,7 +1110,7 @@ def holders.HolderTable.impl.aggregate_peer_demand
     else ok w
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::covers_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 433:4-435:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 461:4-463:5
     Visibility: public -/
 def holders.HolderTable.impl.covers_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64)
@@ -1105,20 +1121,23 @@ def holders.HolderTable.impl.covers_peer_demand
   let b1 ← holders.any_slot self.slots (holders.SlotTest.Uncovered shared)
   ok (b && (¬ b1))
 
-/-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::is_stop_due]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 440:4-443:5
-    Visibility: public -/
-def holders.HolderTable.impl.is_stop_due
+/-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::is_leave_stop_due]:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 469:4-481:5 -/
+def holders.HolderTable.impl.is_leave_stop_due
   {H : Std.Usize} (self : holders.HolderTable H) (policy : relay.TopicPolicy)
-  (caller_key : Std.U64) :
+  (caller_key : Std.U64) (direct : holders.DirectRelease) :
   Result Bool
   := do
   let b ← holders.any_slot self.slots (holders.SlotTest.Other caller_key)
+  let remaining ←
+    if b
+    then ok holders.RemainingHolders.HasOther
+    else ok holders.RemainingHolders.Last
   let o ← holders.HolderTable.impl.find self caller_key
-  holders.is_slot_stop_due o policy (¬ b)
+  holders.is_slot_stop_due o policy remaining direct
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 459:8-470:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 497:8-508:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.upsert_loop.body
@@ -1150,7 +1169,7 @@ def holders.HolderTable.impl.upsert_loop.body
   else ok (done (self, rows, full))
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 459:8-470:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 497:8-508:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.upsert_loop
@@ -1166,7 +1185,7 @@ def holders.HolderTable.impl.upsert_loop
     (rows, full, next, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 452:4-476:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 490:4-514:5
     Visibility: public -/
 def holders.HolderTable.impl.upsert
   {H : Std.Usize} (self : holders.HolderTable H)
@@ -1184,7 +1203,7 @@ def holders.HolderTable.impl.upsert
   else ok (core.result.Result.Ok (), { slots := rows2 })
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::remove]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 479:4-483:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 517:4-521:5
     Visibility: public -/
 def holders.HolderTable.impl.remove
   {H : Std.Usize} (self : holders.HolderTable H) (caller_key : Std.U64) :
@@ -1195,7 +1214,7 @@ def holders.HolderTable.impl.remove
   ok (found, { slots := a })
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::expire]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 486:4-488:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 524:4-526:5
     Visibility: public -/
 def holders.HolderTable.impl.expire
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64) :
@@ -1205,7 +1224,7 @@ def holders.HolderTable.impl.expire
   ok { slots := a }
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::set_peer_status]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 491:4-493:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 529:4-531:5
     Visibility: public -/
 def holders.HolderTable.impl.set_peer_status
   {H : Std.Usize} (self : holders.HolderTable H)
@@ -1216,7 +1235,7 @@ def holders.HolderTable.impl.set_peer_status
   ok { slots := a }
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::row]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 497:4-499:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 535:4-537:5
     Visibility: public -/
 def holders.HolderTable.impl.row
   {H : Std.Usize} (self : holders.HolderTable H) (index : Std.Usize) :
@@ -3763,8 +3782,37 @@ def state.SubscriptionState.impl.plan_attempt
           request_deadline_ms
         })
 
+/-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::is_leave_stop_due]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 795:4-813:5
+    Visibility: public -/
+def state.SubscriptionState.impl.is_leave_stop_due
+  {H : Std.Usize} (self : state.SubscriptionState H)
+  (policy : relay.TopicPolicy) (caller_key : Std.U64) (lease_alive : Bool) :
+  Result Bool
+  := do
+  let stop_open ←
+    match self.parts.active_stop with
+    | none => ok false
+    | some a =>
+      do
+      let b ←
+        match a.lifecycle with
+        | state.AttemptPhase.Live => ok false
+        | state.AttemptPhase.TimedOut => ok false
+        | state.AttemptPhase.Queued => ok false
+        | state.AttemptPhase.Superseded => ok true
+      if b
+      then ok false
+      else ok true
+  let direct ←
+    if lease_alive && (¬ stop_open)
+    then ok holders.DirectRelease.ResidualLease
+    else ok holders.DirectRelease.NotNeeded
+  holders.HolderTable.impl.is_leave_stop_due self.parts.holders policy
+    caller_key direct
+
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::is_expiry_stop_due]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 765:4-774:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 824:4-833:5
     Visibility: public -/
 def state.SubscriptionState.impl.is_expiry_stop_due
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3796,7 +3844,7 @@ def state.SubscriptionState.impl.is_expiry_stop_due
     stop_open))
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::age]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 814:4-842:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 873:4-901:5
     Visibility: public -/
 def state.SubscriptionState.impl.age
   {H : Std.Usize} (self : state.SubscriptionState H) (target_now_ms : Std.U64)
@@ -3886,7 +3934,7 @@ def state.SubscriptionState.impl.age
       }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::apply_fanout]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 845:4-855:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 904:4-914:5
     Visibility: public -/
 def state.SubscriptionState.impl.apply_fanout
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3948,7 +3996,7 @@ def state.SubscriptionState.impl.apply_fanout
       }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::fire_timer]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 858:4-864:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 917:4-923:5
     Visibility: public -/
 def state.SubscriptionState.impl.fire_timer
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3962,7 +4010,7 @@ def state.SubscriptionState.impl.fire_timer
   ok { parts := { self.parts with current_start := o1, active_stop := o3 } }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::queue_retry]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 867:4-870:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 926:4-929:5
     Visibility: public -/
 def state.SubscriptionState.impl.queue_retry
   {H : Std.Usize} (self : state.SubscriptionState H) (attempt_id : Std.U64) :
@@ -3975,7 +4023,7 @@ def state.SubscriptionState.impl.queue_retry
   ok { parts := { self.parts with current_start := o1, active_stop := o3 } }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::reset]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 878:4-896:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 937:4-955:5
     Visibility: public -/
 def state.SubscriptionState.impl.reset
   {H : Std.Usize} (self : state.SubscriptionState H)

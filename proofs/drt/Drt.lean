@@ -313,17 +313,13 @@ private def evalHolders (tokens : Array String) : Except String String := do
   let agg := aggregate p (s.demand p)
   let shared : Options := { expiry := shExp, period := shPer }
   let cov := alive now shared && (s.demand p).all fun h => covers shared h.options
-  let member := s.holders.find? (·.uri == qUri)
-  let othersQ := s.holders.filter (·.uri != qUri)
-  let stopD := p.usesPeer qUri &&
-    stopDue p ((member.map Holder.status).getD .off) member.isSome othersQ.isEmpty
   let removed := s.holders.find? (·.uri == rUri)
   let afterRem : State := { s with holders := s.holders.filter (·.uri != rUri) }
   let afterSet := setAll p afterRem setRel
   let afterExp := ageAll p afterSet now
   let upStr := if upsertMarks.isEmpty then "-" else String.intercalate "" upsertMarks
   let remKeyStr := optNatStr (removed.map fun h => keyOfUri h.uri)
-  return s!"holders {id} {upStr} {len} {bStr empty} {relStr qStatus} {bStr hasPeer} {bStr hasAlive} {fmtOpts agg} {bStr cov} {bStr stopD} {remKeyStr} {afterRem.holders.length} {fmtHolders afterSet.holders} {fmtHolders afterExp.holders}"
+  return s!"holders {id} {upStr} {len} {bStr empty} {relStr qStatus} {bStr hasPeer} {bStr hasAlive} {fmtOpts agg} {bStr cov} {remKeyStr} {afterRem.holders.length} {fmtHolders afterSet.holders} {fmtHolders afterExp.holders}"
 
 /-! ## Category 6: `state` -/
 
@@ -356,7 +352,7 @@ private def fmtCallSlot (calls : List Call) (k : Kind) : String :=
   | some c => s!"{c.id}:{phaseStr c.phase}:{c.due}:{c.rpcDue}"
 
 private def evalState (tokens : Array String) : Except String String := do
-  if tokens.size < 57 then throw s!"state: too few tokens ({tokens.size})"
+  if tokens.size < 58 then throw s!"state: too few tokens ({tokens.size})"
   let id := tokens[1]!
   let ver ← parseVersion tokens[2]!
   let remoteCfg ← parseBool tokens[3]!
@@ -381,31 +377,32 @@ private def evalState (tokens : Array String) : Except String String := do
   let startOpt ← parseCallOpt tokens 22
   let stopOpt ← parseCallOpt tokens 32
   let leaseAlive ← parseBool tokens[42]!
-  let timeoutMs ← parseNat tokens[43]!
-  let rpcDlMs ← parseNat tokens[44]!
-  let planKind ← parseKind tokens[45]!
-  let planExp ← parseOptNat tokens[46]!
-  let planPer ← parseOptU32 tokens[47]!
-  let timerId ← parseNat tokens[48]!
-  let queueId ← parseNat tokens[49]!
-  let fanRel ← parseRelation tokens[50]!
-  let fanExp ← parseOptNat tokens[51]!
-  let fanPer ← parseOptU32 tokens[52]!
-  let tickTarget ← parseNat tokens[53]!
-  let resetCaller ← parseNat tokens[54]!
-  let nHolders ← parseNat tokens[55]!
-  let nInc ← parseNat tokens[56]!
-  let expectedLen := 57 + 6 * nHolders + 6 * nInc
+  let leaveKeyNum ← parseNat tokens[43]!
+  let timeoutMs ← parseNat tokens[44]!
+  let rpcDlMs ← parseNat tokens[45]!
+  let planKind ← parseKind tokens[46]!
+  let planExp ← parseOptNat tokens[47]!
+  let planPer ← parseOptU32 tokens[48]!
+  let timerId ← parseNat tokens[49]!
+  let queueId ← parseNat tokens[50]!
+  let fanRel ← parseRelation tokens[51]!
+  let fanExp ← parseOptNat tokens[52]!
+  let fanPer ← parseOptU32 tokens[53]!
+  let tickTarget ← parseNat tokens[54]!
+  let resetCaller ← parseNat tokens[55]!
+  let nHolders ← parseNat tokens[56]!
+  let nInc ← parseNat tokens[57]!
+  let expectedLen := 58 + 6 * nHolders + 6 * nInc
   if tokens.size != expectedLen then
     throw s!"state {id}: expected {expectedLen} tokens, got {tokens.size}"
 
   let mut holdersList : List Holder := []
   for idx in [:nHolders] do
-    let h ← parseHolderTokens remoteCfg tokens (57 + 6 * idx)
+    let h ← parseHolderTokens remoteCfg tokens (58 + 6 * idx)
     holdersList := holdersList ++ [h]
   let mut incList : List Holder := []
   for idx in [:nInc] do
-    let h ← parseHolderTokens remoteCfg tokens (57 + 6 * nHolders + 6 * idx)
+    let h ← parseHolderTokens remoteCfg tokens (58 + 6 * nHolders + 6 * idx)
     incList := incList ++ [h]
 
   let p := mkPolicy ver remoteCfg indef timeoutMs (some rpcDlMs)
@@ -458,6 +455,10 @@ private def evalState (tokens : Array String) : Except String String := do
       let c := newCall p s planKind planOpts
       s!"ok:{c.id}:{c.episode}:{kindStr c.kind}:{c.due}:{c.rpcDue}:{c.seq}:{phaseStr c.phase}"
 
+  let pLeave := mkPolicy ver remoteCfg indef
+  let leaveUri := uriOfKey remoteCfg leaveKeyNum
+  let afterLeave := leaveKey pLeave s (some leaveUri)
+  let leaveStopDue := afterLeave.next != s.next
   let expStopDue := expiryStopDue p s effTick
 
   -- Live transition sequence: timer -> queue -> fanout -> ageAll -> reset.
@@ -480,7 +481,7 @@ private def evalState (tokens : Array String) : Except String String := do
   let s3Est := match s3.established with | none => "-" | some o => fmtOpts o
   let s4Est := match s4.established with | none => "-" | some o => fmtOpts o
 
-  return s!"state {id} {liveId} {bStr debt} {bStr needs} {reqStart} {reqStop} {supStart} {supStop} {planStr} {bStr expStopDue} {fmtCallSlot s1.calls .start} {fmtCallSlot s1.calls .stop} {fmtCallSlot s2.calls .start} {fmtCallSlot s2.calls .stop} {relStr s3.remoteStatus} {s3Est} {bStr s3.failed} {bStr s3.remotePending} {fmtHolders s3.holders} {s4.now} {fmtHolders s4.holders} {fmtCallSlot s4.calls .start} {fmtCallSlot s4.calls .stop} {bStr s4.unresolved} {s4Est} {relStr s4.remoteStatus} {resetStr}"
+  return s!"state {id} {liveId} {bStr debt} {bStr needs} {reqStart} {reqStop} {supStart} {supStop} {planStr} {bStr leaveStopDue} {bStr expStopDue} {fmtCallSlot s1.calls .start} {fmtCallSlot s1.calls .stop} {fmtCallSlot s2.calls .start} {fmtCallSlot s2.calls .stop} {relStr s3.remoteStatus} {s3Est} {bStr s3.failed} {bStr s3.remotePending} {fmtHolders s3.holders} {s4.now} {fmtHolders s4.holders} {fmtCallSlot s4.calls .start} {fmtCallSlot s4.calls .stop} {bStr s4.unresolved} {s4Est} {relStr s4.remoteStatus} {resetStr}"
 
 private def evalLine (line : String) : Except String String := do
   let tokens := (line.splitOn " ").filter (!·.isEmpty) |>.toArray

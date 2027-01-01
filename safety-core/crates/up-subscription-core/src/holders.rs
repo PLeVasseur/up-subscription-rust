@@ -271,16 +271,44 @@ fn map_peer(slot: Slot, relation: TopicRelation) -> Slot {
     }
 }
 
-fn is_slot_stop_due(slot: Slot, policy: TopicPolicy, last: bool) -> bool {
+/// Whether a departing direct last holder has an unstopped live residual peer lease.
+pub(crate) enum DirectRelease {
+    /// No live residual peer lease, or a non-superseded stop is already open.
+    NotNeeded,
+    /// A residual peer lease is alive and no non-superseded stop is open.
+    ResidualLease,
+}
+
+/// Whether any other subscriber row remains tracked besides the departing caller.
+enum RemainingHolders {
+    /// No other row remains in the table.
+    Last,
+    /// At least one other row remains tracked.
+    HasOther,
+}
+
+fn is_slot_stop_due(
+    slot: Slot,
+    policy: TopicPolicy,
+    remaining: RemainingHolders,
+    direct: DirectRelease,
+) -> bool {
+    let last = matches!(remaining, RemainingHolders::Last);
     match slot {
         Some(h) => {
-            h.uses_peer
-                & policy.remote
-                & match h.status {
-                    TopicRelation::Active => last,
-                    TopicRelation::Off => false,
-                    TopicRelation::Pending => matches!(policy.version, RelayVersion::V3) | last,
-                }
+            if h.uses_peer {
+                policy.remote
+                    & match h.status {
+                        TopicRelation::Active => last,
+                        TopicRelation::Off => false,
+                        TopicRelation::Pending => matches!(policy.version, RelayVersion::V3) | last,
+                    }
+            } else {
+                matches!(policy.version, RelayVersion::V4)
+                    & policy.remote
+                    & last
+                    & matches!(direct, DirectRelease::ResidualLease)
+            }
         }
         None => false,
     }
@@ -434,12 +462,22 @@ impl<const H: usize> HolderTable<H> {
         shared.is_alive(now_ms) & !any_slot(&self.slots, SlotTest::Uncovered(shared))
     }
 
-    /// Decide whether the departure of `caller_key` owes a remote stop (the `due`
-    /// decision of spec `leaveKey`, with `last` taken over every other tracked row).
+    /// Decide whether the departure of `caller_key` owes a remote stop (the full `due`
+    /// decision of spec `leaveKey`, preserving the peer branch and releasing any live
+    /// residual peer lease when a v4 direct last holder departs without an open stop).
     #[must_use]
-    pub fn is_stop_due(&self, policy: TopicPolicy, caller_key: u64) -> bool {
-        let last = !any_slot(&self.slots, SlotTest::Other(caller_key));
-        is_slot_stop_due(self.find(caller_key), policy, last)
+    pub(crate) fn is_leave_stop_due(
+        &self,
+        policy: TopicPolicy,
+        caller_key: u64,
+        direct: DirectRelease,
+    ) -> bool {
+        let remaining = if any_slot(&self.slots, SlotTest::Other(caller_key)) {
+            RemainingHolders::HasOther
+        } else {
+            RemainingHolders::Last
+        };
+        is_slot_stop_due(self.find(caller_key), policy, remaining, direct)
     }
 
     /// Put `incoming` first, followed by every other caller's row in order (the join

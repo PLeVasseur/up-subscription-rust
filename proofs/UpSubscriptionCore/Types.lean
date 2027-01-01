@@ -99,6 +99,20 @@ inductive holders.SlotEdit where
 | KeepAlive : Std.U64 → holders.SlotEdit
 | SetPeer : relay.TopicRelation → holders.SlotEdit
 
+/-- [up_subscription_core::holders::DirectRelease]
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 275:0-280:1 -/
+@[discriminant isize]
+inductive holders.DirectRelease where
+| NotNeeded : holders.DirectRelease
+| ResidualLease : holders.DirectRelease
+
+/-- [up_subscription_core::holders::RemainingHolders]
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 283:0-288:1 -/
+@[discriminant isize]
+inductive holders.RemainingHolders where
+| Last : holders.RemainingHolders
+| HasOther : holders.RemainingHolders
+
 /-- [up_subscription_core::relay::TopicPolicy]
     Source: 'crates/up-subscription-core/src/relay.rs', lines 270:0-277:1
     Visibility: public -/

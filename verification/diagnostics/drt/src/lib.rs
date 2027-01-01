@@ -1315,7 +1315,6 @@ fn eval_holders_case(id: String, p: &HoldersParams) -> Result<DrtCase, String> {
     let has_alive = table.has_alive_holder(p.now_ms);
     let agg = table.aggregate_peer_demand(policy);
     let cov = table.covers_peer_demand(p.now_ms, p.shared);
-    let stop_due = table.is_stop_due(policy, p.query_key);
 
     let removed = table.remove(p.remove_key);
     let after_rem_len = table.len();
@@ -1346,14 +1345,13 @@ fn eval_holders_case(id: String, p: &HoldersParams) -> Result<DrtCase, String> {
 
     let rem_key = opt_u64_str(removed.map(|h| h.caller_key));
     let rust_verdict = format!(
-        "holders {id} {upsert_marks} {len} {} {} {} {} {} {} {} {rem_key} {after_rem_len} {after_set} {after_exp}",
+        "holders {id} {upsert_marks} {len} {} {} {} {} {} {} {rem_key} {after_rem_len} {after_set} {after_exp}",
         b_str(empty),
         rel_str(q_status),
         b_str(has_peer),
         b_str(has_alive),
         fmt_window(agg),
         b_str(cov),
-        b_str(stop_due),
     );
     Ok(DrtCase {
         id,
@@ -1671,6 +1669,7 @@ struct StateParams {
     start_spec: Option<CallSpec>,
     stop_spec: Option<CallSpec>,
     lease_alive: bool,
+    leave_key: u64,
     timeout_ms: u64,
     rpc_dl_ms: u64,
     plan_kind: RelayKind,
@@ -1696,7 +1695,7 @@ fn table_from_ordered_rows(rows: &[SubscriberHolder]) -> Result<HolderTable<H_CA
 
 fn eval_state_case(id: String, p: &StateParams) -> Result<DrtCase, String> {
     let mut input = format!(
-        "state {id} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+        "state {id} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
         ver_code(p.ver),
         b_str(p.remote_cfg),
         b_str(p.indef),
@@ -1720,6 +1719,7 @@ fn eval_state_case(id: String, p: &StateParams) -> Result<DrtCase, String> {
         fmt_call_spec_tokens(p.start_spec),
         fmt_call_spec_tokens(p.stop_spec),
         b_str(p.lease_alive),
+        p.leave_key,
         p.timeout_ms,
         p.rpc_dl_ms,
         kind_code(p.plan_kind),
@@ -1836,6 +1836,7 @@ fn eval_state_case(id: String, p: &StateParams) -> Result<DrtCase, String> {
         ),
     };
 
+    let leave_stop_due = state.is_leave_stop_due(policy, p.leave_key, p.lease_alive);
     let eff_tick = p.tick_target.max(state.now_ms());
     let exp_stop_due = state.is_expiry_stop_due(policy, eff_tick, p.lease_alive);
 
@@ -1886,9 +1887,10 @@ fn eval_state_case(id: String, p: &StateParams) -> Result<DrtCase, String> {
     );
 
     let rust_verdict = format!(
-        "state {id} {live_id} {} {} {req_start} {req_stop} {sup_start} {sup_stop} {plan_str} {} {s1_start} {s1_stop} {s2_start} {s2_stop} {s3_rem_st} {s3_est} {s3_fail} {s3_rem_pend} {s3_holders} {s4_now} {s4_holders} {s4_start} {s4_stop} {s4_unres} {s4_est} {s4_rem_st} {reset_str}",
+        "state {id} {live_id} {} {} {req_start} {req_stop} {sup_start} {sup_stop} {plan_str} {} {} {s1_start} {s1_stop} {s2_start} {s2_stop} {s3_rem_st} {s3_est} {s3_fail} {s3_rem_pend} {s3_holders} {s4_now} {s4_holders} {s4_start} {s4_stop} {s4_unres} {s4_est} {s4_rem_st} {reset_str}",
         b_str(debt),
         b_str(needs),
+        b_str(leave_stop_due),
         b_str(exp_stop_due),
     );
     Ok(DrtCase {
@@ -1955,6 +1957,7 @@ fn generate_state_cases(rng: &mut Rng) -> Result<Vec<DrtCase>, String> {
             }),
             stop_spec: None,
             lease_alive: true,
+            leave_key: 1,
             timeout_ms: 300_000,
             rpc_dl_ms: 300_000,
             plan_kind: RelayKind::Subscribe,
@@ -2006,6 +2009,7 @@ fn generate_state_cases(rng: &mut Rng) -> Result<Vec<DrtCase>, String> {
                 rpc_due: u64::MAX - 50,
             }),
             lease_alive: true,
+            leave_key: 1,
             timeout_ms: 300_000,
             rpc_dl_ms: 300_000,
             plan_kind: RelayKind::Unsubscribe,
@@ -2081,6 +2085,7 @@ fn generate_state_cases(rng: &mut Rng) -> Result<Vec<DrtCase>, String> {
                 rpc_due: 800,
             }),
             lease_alive: false,
+            leave_key: 1,
             timeout_ms: 400_000,
             rpc_dl_ms: 500_000,
             plan_kind: RelayKind::Subscribe,
@@ -2096,6 +2101,138 @@ fn generate_state_cases(rng: &mut Rng) -> Result<Vec<DrtCase>, String> {
             reset_caller: 7,
             holders: vec![v3_h1],
             incoming: vec![v3_h1],
+        },
+    )?);
+
+    // Boundaries 3..=8: direct last-holder residual-lease departure (`alone` vs `mixed`,
+    // open stop blocking, superseded stop allowing, survivor blocking, peer branch unchanged).
+    let direct_h2 = holder_for_policy(
+        RelayVersion::V4,
+        true,
+        2,
+        2,
+        TopicRelation::Active,
+        ExpiryWindow::unbounded(),
+        None,
+    );
+    let direct_h4 = holder_for_policy(
+        RelayVersion::V4,
+        true,
+        4,
+        4,
+        TopicRelation::Active,
+        ExpiryWindow::unbounded(),
+        None,
+    );
+    let direct_base = StateParams {
+        ver: RelayVersion::V4,
+        remote_cfg: true,
+        indef: true,
+        now_ms: 0,
+        episode: 1,
+        next_id: 2,
+        seq: 2,
+        peer_seq: Some(0),
+        remote_status: TopicRelation::Active,
+        established: Some(ExpiryWindow::unbounded()),
+        promised: ExpiryWindow::unbounded(),
+        unresolved: false,
+        pending_stop_count: 0,
+        latest_confirmed: false,
+        next_stop_cmd: 0,
+        failed: false,
+        remote_pending: false,
+        start_spec: None,
+        stop_spec: None,
+        lease_alive: false,
+        leave_key: 2,
+        timeout_ms: 300_000,
+        rpc_dl_ms: 300_000,
+        plan_kind: RelayKind::Unsubscribe,
+        plan_win: ExpiryWindow::unbounded(),
+        timer_id: 9,
+        queue_id: 9,
+        fan_rel: TopicRelation::Active,
+        fan_win: ExpiryWindow::unbounded(),
+        tick_target: 0,
+        reset_caller: 1,
+        holders: vec![direct_h2],
+        incoming: vec![direct_h2],
+    };
+    // state_003: direct last holder, no residual lease (`alone`) -> leave_stop_due = 0
+    out.push(eval_state_case("state_003".to_owned(), &direct_base)?);
+    // state_004: direct last holder, alive residual lease (`mixed`) -> leave_stop_due = 1
+    out.push(eval_state_case(
+        "state_004".to_owned(),
+        &StateParams {
+            lease_alive: true,
+            ..direct_base.clone()
+        },
+    )?);
+    // state_005: direct last holder, alive residual lease, open Live stop -> leave_stop_due = 0
+    out.push(eval_state_case(
+        "state_005".to_owned(),
+        &StateParams {
+            lease_alive: true,
+            stop_spec: Some(CallSpec {
+                id: 1,
+                episode: 1,
+                kind: RelayKind::Unsubscribe,
+                due: 300_000,
+                options: ExpiryWindow::unbounded(),
+                phase: AttemptPhase::Live,
+                seq: 1,
+                rpc_due: 300_000,
+            }),
+            ..direct_base.clone()
+        },
+    )?);
+    // state_006: direct last holder, alive residual lease, Superseded stop -> leave_stop_due = 1
+    out.push(eval_state_case(
+        "state_006".to_owned(),
+        &StateParams {
+            lease_alive: true,
+            stop_spec: Some(CallSpec {
+                id: 1,
+                episode: 1,
+                kind: RelayKind::Unsubscribe,
+                due: 300_000,
+                options: ExpiryWindow::unbounded(),
+                phase: AttemptPhase::Superseded,
+                seq: 1,
+                rpc_due: 300_000,
+            }),
+            ..direct_base.clone()
+        },
+    )?);
+    // state_007: direct holder with surviving direct holder -> leave_stop_due = 0
+    out.push(eval_state_case(
+        "state_007".to_owned(),
+        &StateParams {
+            lease_alive: true,
+            holders: vec![direct_h2, direct_h4],
+            ..direct_base.clone()
+        },
+    )?);
+    // state_008: peer last holder with lease_alive = false and live stop -> leave_stop_due = 1
+    out.push(eval_state_case(
+        "state_008".to_owned(),
+        &StateParams {
+            lease_alive: false,
+            leave_key: 1,
+            stop_spec: Some(CallSpec {
+                id: 1,
+                episode: 1,
+                kind: RelayKind::Unsubscribe,
+                due: 300_000,
+                options: ExpiryWindow::unbounded(),
+                phase: AttemptPhase::Live,
+                seq: 1,
+                rpc_due: 300_000,
+            }),
+            holders: vec![peer_h1],
+            incoming: vec![peer_h1],
+            ..direct_base
         },
     )?);
 
@@ -2262,6 +2399,7 @@ fn generate_state_cases(rng: &mut Rng) -> Result<Vec<DrtCase>, String> {
             start_spec,
             stop_spec,
             lease_alive: rng.next_bool(),
+            leave_key: 1 + rng.range_u64(4),
             timeout_ms,
             rpc_dl_ms,
             plan_kind: rng.pick_kind(),
@@ -2511,7 +2649,7 @@ pub fn verify_live_oracle_negative_controls(oracle_bin: &Path) -> Result<usize, 
     );
     let bad_sample = "sample neg_sample 1 1 1 0 2 1000 10 100 109";
 
-    // 5. holders: remote=true owes stop in Rust vs remote=false owes no stop in Lean.
+    // 5. holders: remote=true has peer demand in Rust vs remote=false has none in Lean.
     let h1 = holder_for_policy(
         RelayVersion::V4,
         true,
@@ -2540,7 +2678,17 @@ pub fn verify_live_oracle_negative_controls(oracle_bin: &Path) -> Result<usize, 
     )?;
     let bad_holders = "holders neg_holders 1 0 0 500 - - 1 1 2 4 1 1 7 2 1000 10 -";
 
-    // 6. state: service reset (caller=0) succeeds in Rust vs non-service (caller=1) denied in Lean.
+    // 6. state: direct last holder with alive residual lease (`mixed`) in Rust vs no lease
+    // (`alone`) in Lean (isolating `leaveStopDue`).
+    let h_direct = holder_for_policy(
+        RelayVersion::V4,
+        true,
+        2,
+        2,
+        TopicRelation::Active,
+        ExpiryWindow::unbounded(),
+        None,
+    );
     let c_state = eval_state_case(
         "neg_state".to_owned(),
         &StateParams {
@@ -2563,7 +2711,8 @@ pub fn verify_live_oracle_negative_controls(oracle_bin: &Path) -> Result<usize, 
             remote_pending: false,
             start_spec: None,
             stop_spec: None,
-            lease_alive: false,
+            lease_alive: true,
+            leave_key: 2,
             timeout_ms: 300_000,
             rpc_dl_ms: 300_000,
             plan_kind: RelayKind::Subscribe,
@@ -2574,14 +2723,14 @@ pub fn verify_live_oracle_negative_controls(oracle_bin: &Path) -> Result<usize, 
             fan_win: ExpiryWindow::unbounded(),
             tick_target: 200,
             reset_caller: 0,
-            holders: vec![h1],
-            incoming: vec![h1],
+            holders: vec![h_direct],
+            incoming: vec![h_direct],
         },
     )?;
     let bad_state = format!(
-        "state neg_state 1 1 0 100 0 1 1 - 2 0 - - - - 0 0 0 0 0 0 0 0 0 0 0 - - 0 0 0 0 0 0 0 0 - - 0 0 0 0 300000 300000 0 - - 0 0 2 - - 200 1 1 1 {} {}",
-        fmt_holder_tokens(&h1),
-        fmt_holder_tokens(&h1),
+        "state neg_state 1 1 0 100 0 1 1 - 2 0 - - - - 0 0 0 0 0 0 0 0 0 0 0 - - 0 0 0 0 0 0 0 0 - - 0 0 0 0 2 300000 300000 0 - - 0 0 2 - - 200 0 1 1 {} {}",
+        fmt_holder_tokens(&h_direct),
+        fmt_holder_tokens(&h_direct),
     );
 
     let rust_cases = [c_expiry, c_code, c_relay, c_sample, c_holders, c_state];
