@@ -32,6 +32,27 @@
    "witness": "UpSubscriptionCore.Witness.ExpiryWindow_merge_w"
   },
   {
+   "rust": "expiry::StopDebt::cleared",
+   "theorem": "UpSubscriptionCore.StopDebt_cleared_spec",
+   "function": "UpSubscriptionCore.expiry.StopDebt.impl.cleared",
+   "spec": "UPProtocol.Execution.Subscription.State.unresolved",
+   "witness": "UpSubscriptionCore.Witness.StopDebt_cleared_w"
+  },
+  {
+   "rust": "relay::RelayVersion::major",
+   "theorem": "UpSubscriptionCore.RelayVersion_major_spec",
+   "function": "UpSubscriptionCore.relay.RelayVersion.impl.major",
+   "spec": "UPProtocol.Execution.Subscription.Version",
+   "witness": "UpSubscriptionCore.Witness.RelayVersion_major_w"
+  },
+  {
+   "rust": "relay::RelayKind::method_resource",
+   "theorem": "UpSubscriptionCore.RelayKind_method_resource_spec",
+   "function": "UpSubscriptionCore.relay.RelayKind.impl.method_resource",
+   "spec": "UPProtocol.Execution.Subscription.Kind",
+   "witness": "UpSubscriptionCore.Witness.RelayKind_method_resource_w"
+  },
+  {
    "rust": "relay::RelayKind::admits_window",
    "theorem": "UpSubscriptionCore.RelayKind_admits_window_spec",
    "function": "UpSubscriptionCore.relay.RelayKind.impl.admits_window",
@@ -44,6 +65,20 @@
    "function": "UpSubscriptionCore.relay.AuthorityClass.impl.is_valid_host",
    "spec": "UPProtocol.Execution.validHost",
    "witness": "UpSubscriptionCore.Witness.AuthorityClass_is_valid_host_w"
+  },
+  {
+   "rust": "relay::AuthorityClass::is_local",
+   "theorem": "UpSubscriptionCore.AuthorityClass_is_local_spec",
+   "function": "UpSubscriptionCore.relay.AuthorityClass.impl.is_local",
+   "spec": "UPProtocol.Execution.validHost",
+   "witness": "UpSubscriptionCore.Witness.AuthorityClass_is_local_w"
+  },
+  {
+   "rust": "relay::AuthorityClass::is_wildcard",
+   "theorem": "UpSubscriptionCore.AuthorityClass_is_wildcard_spec",
+   "function": "UpSubscriptionCore.relay.AuthorityClass.impl.is_wildcard",
+   "spec": "UPProtocol.Execution.validHost",
+   "witness": "UpSubscriptionCore.Witness.AuthorityClass_is_wildcard_w"
   },
   {
    "rust": "relay::AuthorityClass::is_named",
@@ -88,11 +123,67 @@
    "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_build_w"
   },
   {
+   "rust": "relay::SubscriptionRelay::version",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_version_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.version",
+   "spec": "UPProtocol.Execution.Subscription.Version",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_version_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::kind",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_kind_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.kind",
+   "spec": "UPProtocol.Execution.Subscription.Kind",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_kind_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::source_instance",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_source_instance_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.source_instance",
+   "spec": "UPProtocol.Execution.Subscription.Relay.source",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_source_instance_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::sink_instance",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_sink_instance_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.sink_instance",
+   "spec": "UPProtocol.Execution.Subscription.Relay.sink",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_sink_instance_w"
+  },
+  {
    "rust": "relay::SubscriptionRelay::topic",
    "theorem": "UpSubscriptionCore.SubscriptionRelay_topic_spec",
    "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.topic",
-   "spec": "UPProtocol.Execution.Proto.uri",
+   "spec": "UPProtocol.Execution.Uri.fields",
    "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_topic_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::major_version",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_major_version_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.major_version",
+   "spec": "UPProtocol.Execution.Subscription.Version",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_major_version_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::sink_resource",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_sink_resource_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.sink_resource",
+   "spec": "UPProtocol.Execution.Subscription.Kind",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_sink_resource_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::ttl_ms",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_ttl_ms_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.ttl_ms",
+   "spec": "UPProtocol.Execution.Subscription.Relay.ttl",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_ttl_ms_w"
+  },
+  {
+   "rust": "relay::SubscriptionRelay::window",
+   "theorem": "UpSubscriptionCore.SubscriptionRelay_window_spec",
+   "function": "UpSubscriptionCore.relay.SubscriptionRelay.impl.window",
+   "spec": "UPProtocol.Execution.Subscription.Options",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionRelay_window_w"
   },
   {
    "rust": "relay::TopicRelation::code",
@@ -221,6 +312,13 @@
    "witness": "UpSubscriptionCore.Witness.HolderTable_set_peer_status_w"
   },
   {
+   "rust": "holders::HolderTable::row",
+   "theorem": "UpSubscriptionCore.HolderTable_row_spec",
+   "function": "UpSubscriptionCore.holders.HolderTable.impl.row",
+   "spec": "UPProtocol.Execution.Subscription.Holder",
+   "witness": "UpSubscriptionCore.Witness.HolderTable_row_w"
+  },
+  {
    "rust": "state::RemoteAttempt::attempt_id",
    "theorem": "UpSubscriptionCore.RemoteAttempt_attempt_id_obs",
    "function": "UpSubscriptionCore.state.RemoteAttempt.impl.attempt_id",
@@ -298,11 +396,39 @@
    "witness": "UpSubscriptionCore.Witness.RemoteAttempt_supersede_w"
   },
   {
+   "rust": "state::ResetCaller::from_caller_type",
+   "theorem": "UpSubscriptionCore.ResetCaller_from_caller_type_spec",
+   "function": "UpSubscriptionCore.state.ResetCaller.impl.from_caller_type",
+   "spec": "UPProtocol.Execution.Subscription.step",
+   "witness": "UpSubscriptionCore.Witness.ResetCaller_from_caller_type_w"
+  },
+  {
    "rust": "state::SubscriptionState::new",
    "theorem": "UpSubscriptionCore.SubscriptionState_new_spec",
    "function": "UpSubscriptionCore.state.SubscriptionState.impl.new",
    "spec": "UPProtocol.Execution.Subscription.State.mk",
    "witness": "UpSubscriptionCore.Witness.SubscriptionState_new_w"
+  },
+  {
+   "rust": "state::SubscriptionState::validate_parts",
+   "theorem": "UpSubscriptionCore.SubscriptionState_validate_parts_spec",
+   "function": "UpSubscriptionCore.state.SubscriptionState.impl.validate_parts",
+   "spec": "UPProtocol.Execution.Subscription.State",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionState_validate_parts_w"
+  },
+  {
+   "rust": "state::SubscriptionState::from_parts",
+   "theorem": "UpSubscriptionCore.SubscriptionState_from_parts_spec",
+   "function": "UpSubscriptionCore.state.SubscriptionState.impl.from_parts",
+   "spec": "UPProtocol.Execution.Subscription.State",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionState_from_parts_w"
+  },
+  {
+   "rust": "state::SubscriptionState::into_parts",
+   "theorem": "UpSubscriptionCore.SubscriptionState_into_parts_spec",
+   "function": "UpSubscriptionCore.state.SubscriptionState.impl.into_parts",
+   "spec": "UPProtocol.Execution.Subscription.State",
+   "witness": "UpSubscriptionCore.Witness.SubscriptionState_into_parts_w"
   },
   {
    "rust": "state::SubscriptionState::now_ms",

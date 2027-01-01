@@ -238,7 +238,7 @@ pub enum StateRefusal {
 impl core::fmt::Display for StateRefusal {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::StartSlotKind => "Subscribe slot holds an Unsubscribe attempt",
             Self::StopSlotKind => "Unsubscribe slot holds a Subscribe attempt",
             Self::StartSlotEpisode => "Subscribe slot episode does not match state episode",
@@ -332,7 +332,7 @@ pub enum ResetError {
 impl core::fmt::Display for ResetError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::PermissionDenied => "caller may not reset the subscription state",
             Self::EpisodeExhausted => "membership episode counter is exhausted",
         })

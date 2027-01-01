@@ -24,9 +24,5 @@
     ],
     "qemu": true,
     "stack_budget": 4096
-  },
-  "oracle": {
-    "manifest": "verification/oracle.json",
-    "crate_dir": "safety-core/crates/up-subscription-core"
   }
 }

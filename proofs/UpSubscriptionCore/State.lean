@@ -26,12 +26,6 @@ namespace UpSubscriptionCore
 
 variable {H : Std.Usize}
 
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-set_option linter.unusedSimpArgs false
-set_option linter.unreachableTactic false
-set_option linter.style.longLine false
-
 /-- Rust state `r` implements spec state `s` under policy `p` and caller map `uriOf`. -/
 structure Refines (p : Policy) (uriOf : Std.U64 → Uri) (r : (state.SubscriptionState H))
     (s : State) : Prop where
@@ -75,7 +69,7 @@ theorem filter_start_stop (l : List Call) :
     (l.filter (·.kind == .stop)).filter (·.kind == .start) = [] := by
   induction l with
   | nil => rfl
-  | cons c cs ih => cases hk : c.kind <;> simp [List.filter_cons, hk, ih]
+  | cons c cs ih => cases hk : c.kind <;> simp [hk, ih]
 
 theorem filter_stop_stop (l : List Call) :
     (l.filter (·.kind == .stop)).filter (·.kind == .stop) = l.filter (·.kind == .stop) := by
@@ -96,7 +90,7 @@ theorem find_start (l : List Call) (P : Call → Bool) :
     l.find? (fun c => c.kind == .start && P c) = (l.filter (·.kind == .start)).find? P := by
   induction l with
   | nil => rfl
-  | cons c cs ih => cases hk : c.kind <;> simp [List.find?_cons, List.filter_cons, hk, ih]
+  | cons c cs ih => cases hk : c.kind <;> simp [List.find?_cons, hk, ih]
 
 theorem slot_filter (o : Option state.RemoteAttempt) (q : Call → Bool) :
     (o.map absCall).toList.filter q =
@@ -145,8 +139,7 @@ theorem RemoteAttempt_time_out_spec (p : Policy) (a : state.RemoteAttempt)
   unfold state.RemoteAttempt.impl.time_out timeout decisionTime
   rw [← hv]
   cases ph <;> cases version <;> simp [absCall, absPhase, absVersion] <;>
-    (try split_ifs) <;> simp_all [absPhase] <;> (try scalar_tac) <;>
-    (try (constructor <;> intro <;> scalar_tac))
+    split_ifs <;> simp_all
 
 /-- `queue` is the per-call update of spec `step … (.queue id)`. -/
 theorem RemoteAttempt_queue_spec (p : Policy) (a : state.RemoteAttempt) (target_id : Std.U64)
@@ -156,7 +149,8 @@ theorem RemoteAttempt_queue_spec (p : Policy) (a : state.RemoteAttempt) (target_
   obtain ⟨id, ep, k, due, w, ph, sq, rpc⟩ := a
   unfold state.RemoteAttempt.impl.queue
   simp only [step, hs, List.map_cons, List.map_nil]
-  cases ph <;> simp [absCall, absPhase] <;> (try split_ifs) <;> simp_all [absPhase]
+  cases ph <;> simp [absCall, absPhase]
+  split_ifs <;> simp_all
 
 /-- `supersede` is spec `supersede`: only a live stop ends, every other call is unchanged. -/
 theorem RemoteAttempt_supersede_spec (a : state.RemoteAttempt) :
@@ -180,8 +174,7 @@ theorem ResetCaller_from_caller_type_spec (code : Std.U16) :
       ok (if code.val = 0 then .Service else .Other) := by
   unfold state.ResetCaller.impl.from_caller_type state.SERVICE_CALLER_TYPE
   by_cases h : code = 0#u16
-  · have : code.val = 0 := by simp [h]
-    simp [h, this]
+  · simp [h]
   · have : code.val ≠ 0 := fun hv => h (by scalar_tac)
     simp [h, this]
 
@@ -273,25 +266,262 @@ private theorem refused {parts : state.StateParts H} {e : state.StateRefusal}
     (h : PartsBroken parts e) : ¬ PartsValid parts ∧ PartsBroken parts e :=
   ⟨h.invalid, h⟩
 
-set_option maxHeartbeats 2000000 in
+private theorem validate_parts_peer_tail (parts : state.StateParts H)
+    (h1 : ∀ a, parts.current_start = some a → a.command = .Subscribe)
+    (h2 : ∀ b, parts.active_stop = some b → b.command = .Unsubscribe)
+    (h3 : ∀ a, parts.current_start = some a → a.generation = parts.episode)
+    (h4 : ∀ b, parts.active_stop = some b → b.generation = parts.episode)
+    (h5 : parts.current_start.isSome = true →
+      (rowsOf parts.holders.slots).any (slotHits · .Peer) = true)
+    (h6 : ∀ a, parts.current_start = some a → a.wire_id.val < parts.next_attempt_id.val)
+    (h7 : ∀ b, parts.active_stop = some b → b.wire_id.val < parts.next_attempt_id.val)
+    (h8 : ∀ a b, parts.current_start = some a → parts.active_stop = some b →
+      a.wire_id ≠ b.wire_id)
+    (h9 : ∀ a, parts.current_start = some a → a.transport_sequence.val < parts.sequence.val)
+    (h10 : ∀ b, parts.active_stop = some b → b.transport_sequence.val < parts.sequence.val)
+    (h11 : ∀ a b, parts.current_start = some a → parts.active_stop = some b →
+      a.transport_sequence ≠ b.transport_sequence) :
+    match (match parts.peer_sequence with
+      | some ps =>
+        if parts.sequence.val ≤ ps.val then core.result.Result.Err state.StateRefusal.PeerSequenceAhead
+        else core.result.Result.Ok ()
+      | none => core.result.Result.Ok ()) with
+    | .Ok _ => PartsValid parts
+    | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
+  cases hp : parts.peer_sequence with
+  | none =>
+    exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, fun _ h => by simp [hp] at h⟩
+  | some ps =>
+    by_cases hps : parts.sequence.val ≤ ps.val
+    · simp only [hps, ↓reduceIte]
+      exact refused (e := .PeerSequenceAhead) ⟨ps, hp, hps⟩
+    · simp only [hps, ↓reduceIte]
+      refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, ?_⟩
+      intro ps' hps'
+      rw [hp] at hps'
+      cases hps'
+      omega
+
+private theorem validate_parts_none_none (parts : state.StateParts H)
+    (hs : parts.current_start = none) (ht : parts.active_stop = none) :
+    ∃ res, state.SubscriptionState.impl.validate_parts parts = ok res ∧
+      match res with
+      | .Ok _ => PartsValid parts
+      | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
+  have hval : state.SubscriptionState.impl.validate_parts parts =
+      ok (match parts.peer_sequence with
+        | some ps =>
+          if parts.sequence.val ≤ ps.val then core.result.Result.Err state.StateRefusal.PeerSequenceAhead
+          else core.result.Result.Ok ()
+        | none => core.result.Result.Ok ()) := by
+    simp only [state.SubscriptionState.impl.validate_parts, hs, ht, core.option.Option.is_some]
+    cases parts.peer_sequence with
+    | none => simp
+    | some ps =>
+      by_cases hps : parts.sequence.val ≤ ps.val <;> simp [hps]
+  refine ⟨_, hval, validate_parts_peer_tail parts ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+    simp [hs, ht]
+
+private theorem validate_parts_none_some (parts : state.StateParts H) (b : state.RemoteAttempt)
+    (hs : parts.current_start = none) (ht : parts.active_stop = some b) :
+    ∃ res, state.SubscriptionState.impl.validate_parts parts = ok res ∧
+      match res with
+      | .Ok _ => PartsValid parts
+      | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
+  cases hb : b.command with
+  | Subscribe =>
+    refine ⟨.Err .StopSlotKind, ?_, refused ⟨b, ht, hb⟩⟩
+    simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb]
+  | Unsubscribe =>
+    have hstop : ({ b with command := relay.RelayKind.Unsubscribe } : state.RemoteAttempt) = b := by
+      cases b; cases hb; rfl
+    by_cases hep : b.generation.val = parts.episode.val
+    · have hepEq : b.generation = parts.episode := UScalar.eq_of_val_eq hep
+      by_cases hid : parts.next_attempt_id.val ≤ b.wire_id.val
+      · refine ⟨.Err .StopSlotAttemptId, ?_, refused ⟨b, ht, hid⟩⟩
+        simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb, hstop, hep, hid,
+          core.option.Option.is_some]
+      · by_cases hsq : parts.sequence.val ≤ b.transport_sequence.val
+        · refine ⟨.Err .StopSlotSequence, ?_, refused ⟨b, ht, hsq⟩⟩
+          simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb, hstop, hep, hid, hsq,
+            core.option.Option.is_some]
+        · have hval : state.SubscriptionState.impl.validate_parts parts =
+              ok (match parts.peer_sequence with
+                | some ps =>
+                  if parts.sequence.val ≤ ps.val then core.result.Result.Err state.StateRefusal.PeerSequenceAhead
+                  else core.result.Result.Ok ()
+                | none => core.result.Result.Ok ()) := by
+            cases hp : parts.peer_sequence with
+            | none =>
+              simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb, hstop, hep, hid, hsq,
+                core.option.Option.is_some, hp]
+            | some ps =>
+              by_cases hps : parts.sequence.val ≤ ps.val <;>
+                simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb, hstop, hep, hid, hsq,
+                  core.option.Option.is_some, hp, hps]
+          refine ⟨_, hval, validate_parts_peer_tail parts ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+            simp [hs, ht, hb, hepEq] <;> omega
+    · refine ⟨.Err .StopSlotEpisode, ?_, refused ⟨b, ht, fun h => hep (congrArg UScalar.val h)⟩⟩
+      simp [state.SubscriptionState.impl.validate_parts, hs, ht, hb, hstop, hep]
+
+private theorem validate_parts_some_none (parts : state.StateParts H) (a : state.RemoteAttempt)
+    (hs : parts.current_start = some a) (ht : parts.active_stop = none) :
+    ∃ res, state.SubscriptionState.impl.validate_parts parts = ok res ∧
+      match res with
+      | .Ok _ => PartsValid parts
+      | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
+  cases ha : a.command with
+  | Unsubscribe =>
+    refine ⟨.Err .StartSlotKind, ?_, refused ⟨a, hs, ha⟩⟩
+    simp [state.SubscriptionState.impl.validate_parts, hs, ha]
+  | Subscribe =>
+    have hstart : ({ a with command := relay.RelayKind.Subscribe } : state.RemoteAttempt) = a := by
+      cases a; cases ha; rfl
+    by_cases hep : a.generation.val = parts.episode.val
+    · have hepEq : a.generation = parts.episode := UScalar.eq_of_val_eq hep
+      cases hdem : (rowsOf parts.holders.slots).any (slotHits · .Peer) with
+      | false =>
+        refine ⟨.Err .StartWithoutPeerDemand, ?_, refused ⟨by simp [hs], hdem⟩⟩
+        simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep,
+          core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+      | true =>
+        by_cases hid : parts.next_attempt_id.val ≤ a.wire_id.val
+        · refine ⟨.Err .StartSlotAttemptId, ?_, refused ⟨a, hs, hid⟩⟩
+          simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep, hid,
+            core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+        · by_cases hsq : parts.sequence.val ≤ a.transport_sequence.val
+          · refine ⟨.Err .StartSlotSequence, ?_, refused ⟨a, hs, hsq⟩⟩
+            simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep, hid, hsq,
+              core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+          · have hval : state.SubscriptionState.impl.validate_parts parts =
+                ok (match parts.peer_sequence with
+                  | some ps =>
+                    if parts.sequence.val ≤ ps.val then core.result.Result.Err state.StateRefusal.PeerSequenceAhead
+                    else core.result.Result.Ok ()
+                  | none => core.result.Result.Ok ()) := by
+              cases hp : parts.peer_sequence with
+              | none =>
+                simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep, hid, hsq,
+                  core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand, any_slot_eq,
+                  hdem, hp]
+              | some ps =>
+                by_cases hps : parts.sequence.val ≤ ps.val <;>
+                  simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep, hid, hsq,
+                    core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand, any_slot_eq,
+                    hdem, hp, hps]
+            refine ⟨_, hval, validate_parts_peer_tail parts ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+              simp [hs, ht, ha, hepEq, hdem] <;> omega
+    · refine ⟨.Err .StartSlotEpisode, ?_, refused ⟨a, hs, fun h => hep (congrArg UScalar.val h)⟩⟩
+      simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hstart, hep]
+
+private theorem validate_parts_some_some (parts : state.StateParts H)
+    (a b : state.RemoteAttempt)
+    (hs : parts.current_start = some a) (ht : parts.active_stop = some b) :
+    ∃ res, state.SubscriptionState.impl.validate_parts parts = ok res ∧
+      match res with
+      | .Ok _ => PartsValid parts
+      | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
+  cases ha : a.command with
+  | Unsubscribe =>
+    refine ⟨.Err .StartSlotKind, ?_, refused ⟨a, hs, ha⟩⟩
+    simp [state.SubscriptionState.impl.validate_parts, hs, ha]
+  | Subscribe =>
+    have hstart : ({ a with command := relay.RelayKind.Subscribe } : state.RemoteAttempt) = a := by
+      cases a; cases ha; rfl
+    cases hb : b.command with
+    | Subscribe =>
+      refine ⟨.Err .StopSlotKind, ?_, refused ⟨b, ht, hb⟩⟩
+      simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb]
+    | Unsubscribe =>
+      have hstop : ({ b with command := relay.RelayKind.Unsubscribe } : state.RemoteAttempt) = b := by
+        cases b; cases hb; rfl
+      by_cases hepA : a.generation.val = parts.episode.val
+      · have hepAEq : a.generation = parts.episode := UScalar.eq_of_val_eq hepA
+        by_cases hepB : b.generation.val = parts.episode.val
+        · have hepBEq : b.generation = parts.episode := UScalar.eq_of_val_eq hepB
+          cases hdem : (rowsOf parts.holders.slots).any (slotHits · .Peer) with
+          | false =>
+            refine ⟨.Err .StartWithoutPeerDemand, ?_, refused ⟨by simp [hs], hdem⟩⟩
+            simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart, hstop,
+              hepA, hepB, core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand,
+              any_slot_eq, hdem]
+          | true =>
+            by_cases hidA : parts.next_attempt_id.val ≤ a.wire_id.val
+            · refine ⟨.Err .StartSlotAttemptId, ?_, refused ⟨a, hs, hidA⟩⟩
+              simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart, hstop,
+                hepA, hepB, hidA, core.option.Option.is_some,
+                holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+            · by_cases hidB : parts.next_attempt_id.val ≤ b.wire_id.val
+              · refine ⟨.Err .StopSlotAttemptId, ?_, refused ⟨b, ht, hidB⟩⟩
+                simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart, hstop,
+                  hepA, hepB, hidA, hidB, core.option.Option.is_some,
+                  holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+              · by_cases hdupId : a.wire_id = b.wire_id
+                · refine ⟨.Err .DuplicateAttemptId, ?_, refused ⟨a, b, hs, ht, hdupId⟩⟩
+                  simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstop,
+                    hepA, hepB, hidB, hdupId, core.option.Option.is_some,
+                    holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+                · by_cases hsqA : parts.sequence.val ≤ a.transport_sequence.val
+                  · refine ⟨.Err .StartSlotSequence, ?_, refused ⟨a, hs, hsqA⟩⟩
+                    simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart,
+                      hstop, hepA, hepB, hidA, hidB, hdupId, hsqA, core.option.Option.is_some,
+                      holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem]
+                  · by_cases hsqB : parts.sequence.val ≤ b.transport_sequence.val
+                    · refine ⟨.Err .StopSlotSequence, ?_, refused ⟨b, ht, hsqB⟩⟩
+                      simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart,
+                        hstop, hepA, hepB, hidA, hidB, hdupId, hsqA, hsqB,
+                        core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand,
+                        any_slot_eq, hdem]
+                    · by_cases hdupSq : a.transport_sequence = b.transport_sequence
+                      · refine ⟨.Err .DuplicateSequence, ?_, refused ⟨a, b, hs, ht, hdupSq⟩⟩
+                        simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb,
+                          hstop, hepA, hepB, hidA, hidB, hdupId, hsqB, hdupSq,
+                          core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand,
+                          any_slot_eq, hdem]
+                      · have hval : state.SubscriptionState.impl.validate_parts parts =
+                            ok (match parts.peer_sequence with
+                              | some ps =>
+                                if parts.sequence.val ≤ ps.val then core.result.Result.Err state.StateRefusal.PeerSequenceAhead
+                                else core.result.Result.Ok ()
+                              | none => core.result.Result.Ok ()) := by
+                          cases hp : parts.peer_sequence with
+                          | none =>
+                            simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb,
+                              hstart, hstop, hepA, hepB, hidA, hidB, hdupId, hsqA, hsqB, hdupSq,
+                              core.option.Option.is_some, holders.HolderTable.impl.has_peer_demand,
+                              any_slot_eq, hdem, hp]
+                          | some ps =>
+                            by_cases hps : parts.sequence.val ≤ ps.val <;>
+                              simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb,
+                                hstart, hstop, hepA, hepB, hidA, hidB, hdupId, hsqA, hsqB, hdupSq,
+                                core.option.Option.is_some,
+                                holders.HolderTable.impl.has_peer_demand, any_slot_eq, hdem, hp, hps]
+                        refine ⟨_, hval, validate_parts_peer_tail parts ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_⟩ <;>
+                          simp [hs, ht, ha, hb, hepAEq, hepBEq, hdem] <;>
+                          first
+                          | exact fun h => hdupId (UScalar.eq_of_val_eq h)
+                          | exact fun h => hdupSq (UScalar.eq_of_val_eq h)
+                          | omega
+        · refine ⟨.Err .StopSlotEpisode, ?_, refused ⟨b, ht, fun h => hepB (congrArg UScalar.val h)⟩⟩
+          simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart, hstop,
+            hepA, hepB]
+      · refine ⟨.Err .StartSlotEpisode, ?_, refused ⟨a, hs, fun h => hepA (congrArg UScalar.val h)⟩⟩
+        simp [state.SubscriptionState.impl.validate_parts, hs, ht, ha, hb, hstart, hepA]
+
 theorem SubscriptionState_validate_parts_spec (parts : state.StateParts H) :
     ∃ res, state.SubscriptionState.impl.validate_parts parts = ok res ∧
       match res with
       | .Ok _ => PartsValid parts
       | .Err e => ¬ PartsValid parts ∧ PartsBroken parts e := by
-  cases hs : parts.current_start <;> cases ht : parts.active_stop
-  case' none.some b => cases hb : b.command
-  case' some.none a => cases ha : a.command
-  case' some.some a b => cases ha : a.command <;> cases hb : b.command
-  all_goals
-    cases hp : parts.peer_sequence <;>
-      simp [state.SubscriptionState.impl.validate_parts, core.option.Option.is_some,
-        holders.HolderTable.impl.has_peer_demand, any_slot_eq, branchBool, branchNot, *] <;>
-      (try split_ifs) <;> (try refine ⟨_, rfl, ?_⟩)
-  all_goals
-    first
-    | apply refused; simp [PartsBroken, *, Bool.eq_false_iff] <;> assumption
-    | constructor <;> simp [*] <;> scalar_tac
+  cases hs : parts.current_start with
+  | none =>
+    cases ht : parts.active_stop with
+    | none => exact validate_parts_none_none parts hs ht
+    | some b => exact validate_parts_none_some parts b hs ht
+  | some a =>
+    cases ht : parts.active_stop with
+    | none => exact validate_parts_some_none parts a hs ht
+    | some b => exact validate_parts_some_some parts a b hs ht
 
 /-- The two directions of the acceptance criterion. -/
 theorem SubscriptionState_validate_parts_iff (parts : state.StateParts H) :
@@ -530,7 +760,8 @@ theorem is_live_start_eq (r : (state.SubscriptionState H)) (a : state.RemoteAtte
     · simp [he]
     · have : ep.val ≠ r.parts.episode.val := fun hv => he (UScalar.eq_of_val_eq hv)
       simp [he, this]
-  cases k <;> cases ph <;> simp [absCall, absKind, absPhase, UScalar.le_equiv, hep] <;> rfl
+  cases k <;> cases ph <;> simp [absCall, absKind, absPhase, UScalar.le_equiv, hep]
+  rfl
 
 theorem SubscriptionState_live_start_spec (p : Policy) (uriOf : Std.U64 → Uri)
     (r : (state.SubscriptionState H)) (s : State) (h : Refines p uriOf r s) :
@@ -555,7 +786,7 @@ theorem SubscriptionState_live_start_spec (p : Policy) (uriOf : Std.U64 → Uri)
       List.find?_cons, List.find?_nil, ← h.now, ← h.episode]
     cases hB : ((absCall a).phase == .live && decide (s.now ≤ (absCall a).due) &&
         decide (s.now ≤ (absCall a).rpcDue) && (absCall a).episode == s.episode) <;>
-      simp [hB, hc]
+      simp
 
 theorem SubscriptionState_has_stop_debt_spec (p : Policy) (uriOf : Std.U64 → Uri)
     (r : (state.SubscriptionState H)) (s : State) (h : Refines p uriOf r s) :
@@ -616,7 +847,7 @@ theorem live_start_window_spec (p : Policy) (uriOf : Std.U64 → Uri)
       List.find?_cons, List.find?_nil, ← h.now, ← h.episode]
     cases hB : ((absCall a).phase == .live && decide (s.now ≤ (absCall a).due) &&
         decide (s.now ≤ (absCall a).rpcDue) && (absCall a).episode == s.episode) <;>
-      simp [hB, absCall]
+      simp [absCall]
 
 theorem SubscriptionState_needs_remote_start_spec (p : Policy) (uriOf : Std.U64 → Uri)
     (r : (state.SubscriptionState H)) (s : State) (h : Refines p uriOf r s)
@@ -646,7 +877,7 @@ theorem SubscriptionState_needs_remote_start_spec (p : Policy) (uriOf : Std.U64 
       simp only [ok.injEq] at hdebt
       simp only [hdebt, hp.remote, hw, ← h.now]
       cases hX : (alive s.now (absOptions w) && (ds.demand p).all fun x => covers (absOptions w) x.options) <;>
-        simp [hX]
+        simp
   | none =>
     cases o with
     | some w => simp [hcs] at hoEq
@@ -660,7 +891,7 @@ theorem SubscriptionState_needs_remote_start_spec (p : Policy) (uriOf : Std.U64 
         simp only [hdebt, hp.remote]
         simp
       | some g =>
-        simp only [bind_ok]
+        dsimp only
         rw [HolderTable_covers_peer_demand_spec p ds uriOf incoming r.parts.now_ms g rfl hin]
         simp only [bind_ok, has_stop_debt_eq]
         simp only [ok.injEq] at hdebt
@@ -735,7 +966,7 @@ theorem SubscriptionState_is_expiry_stop_due_spec (p : Policy) (uriOf : Std.U64 
     rw [this]
     cases hc : r.parts.active_stop with
     | none => rfl
-    | some a => simp [absCall_kind, stop_slot_kind h a hc, absKind, absCall]
+    | some a => simp [stop_slot_kind h a hc, absKind, absCall]
   unfold state.SubscriptionState.impl.is_expiry_stop_due expiryStopDue
   rw [HolderTable_is_empty_spec uriOf, HolderTable_has_alive_holder_spec uriOf, hopen, ← h.holders,
     ← hp.version, ← hp.remote, ← hlease]
@@ -852,7 +1083,7 @@ theorem SubscriptionState_reset_spec (p : Policy) (uriOf : Std.U64 → Uri)
     cases hadd : U64.checked_add r.parts.episode 1#u64 with
     | none =>
       rw [hadd] at hadds
-      refine ⟨_, _, rfl, by simp [hz], ?_, rfl⟩
+      refine ⟨_, _, rfl, by simp, ?_, rfl⟩
       have : (1#u64).val = 1 := by decide
       scalar_tac
     | some ep' =>
@@ -861,7 +1092,7 @@ theorem SubscriptionState_reset_spec (p : Policy) (uriOf : Std.U64 → Uri)
       obtain ⟨t, ht, htAbs, htAgree⟩ := HolderTable_new_spec (H := H) uriOf
       simp only [ht, bind_ok, expiry.ExpiryWindow.impl.unbounded, expiry.StopDebt.impl.cleared]
       refine ⟨_, _, rfl, ?_, by simpa using hep'⟩
-      simp only [step, hcode, hz, decide_true, ↓reduceIte, Subscription.reset]
+      simp only [step, Subscription.reset]
       constructor <;> simp [hnow, htAbs, htAgree, hep, hep', hnext, hcmd, hseq, hpseq, absRelation,
         absOptions, State.lastStopConfirmed]
   · simp only [caller, hz, ↓reduceIte]
@@ -885,10 +1116,10 @@ theorem age_slot_spec (o : Option state.RemoteAttempt) (t : Std.U64) :
     unfold state.age_slot
     simp only [RemoteAttempt_has_ended_spec, bind_ok]
     cases hb : ((absCall a).phase == .superseded && decide (t.val > (absCall a).due))
-    · refine ⟨some a, false, by simp [hb], ?_, ?_⟩ <;>
+    · refine ⟨some a, false, by simp, ?_, ?_⟩ <;>
         simp only [Option.map_some, Option.toList_some, List.filter_cons, List.filter_nil,
           List.any_cons, List.any_nil, endedAt, hb, Bool.not_false, ↓reduceIte, Bool.false_or]
-    · refine ⟨none, true, by simp [hb], ?_, ?_⟩ <;>
+    · refine ⟨none, true, by simp, ?_, ?_⟩ <;>
         simp only [Option.map_some, Option.map_none, Option.toList_some, Option.toList_none,
           List.filter_cons, List.filter_nil, List.any_cons, List.any_nil, endedAt, hb, Bool.not_true,
           Bool.false_eq_true, ↓reduceIte, Bool.or_false]
@@ -1009,11 +1240,11 @@ theorem SubscriptionState_age_spec (p : Policy) (uriOf : Std.U64 → Uri)
   revert ho1 hpd
   generalize (sS.demand p).isEmpty = b
   intro hpd ho1
-  cases b <;> simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at ho1 <;>
+  cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] at ho1 <;>
     simp [hpd, ho1, ho2, ExpiryWindow_is_alive_spec] <;>
     cases hest' : r.parts.established <;> cases hrs' : r.parts.remote_status <;>
     cases hal : alive t.val (absOptions r.parts.promised) <;>
-    simp [hal]
+    simp
   all_goals first
     | (apply hfin <;> simp [hrsT, hpromT, hestT, hest', hrs', hal, absRelation])
     | (split <;> rename_i hg <;> simp only [bind_ok] <;> refine ⟨_, rfl, ?_⟩ <;>
@@ -1117,8 +1348,8 @@ private theorem set_peer_preserves_has_peer (l : List (Option holders.Subscriber
   | cons o l ih =>
     simp only [List.map_cons, List.any_cons, ih]
     cases o with
-    | none => simp [editP, slotHits, ih]
-    | some a => cases hp : a.uses_peer <;> simp [hp, editP, slotHits, ih]
+    | none => simp [editP, slotHits]
+    | some a => cases hp : a.uses_peer <;> simp [hp, editP, slotHits]
 
 theorem SubscriptionState_apply_fanout_preserves_valid (r : state.SubscriptionState H)
     (rel : relay.TopicRelation) (g : expiry.ExpiryWindow) (r' : state.SubscriptionState H)

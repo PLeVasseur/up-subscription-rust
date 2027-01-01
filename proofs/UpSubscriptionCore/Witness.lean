@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0
-import UpSubscriptionCoreAllProofs
+import UpSubscriptionCore.Equality
+import UpSubscriptionCore.Relay
+import UpSubscriptionCore.State
 
 /-!
 # Non-vacuity witnesses (A01)
@@ -9,9 +11,9 @@ premises of every refinement theorem are inhabited. The fixture is the default s
 (v4, local host `a`, topic host `b`, a distinct peer), an injective caller map `key`, a holder
 table of capacity 2 holding one peer-dependent subscriber `h1`, and the state `r1` that holds it,
 which refines the spec state `s1` (`r1_refines`). Authority names are read through the injective
-table `authorityOf` (key 1 is the local host `a`, key 2 the topic host `b`). Each witness theorem's proof term is the
-obligation applied to its arguments; `check-proofs` checks that shape in the kernel sweep.
-The hand-written fixtures below precede the 69 witnesses listed in the obligations file.
+table `authorityOf` (key 1 is the local host `a`, key 2 the topic host `b`). Each witness theorem's
+proof term is the obligation applied to its arguments.
+The hand-written fixtures below precede the 87 witnesses listed in `verification/obligations.json`.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -188,13 +190,13 @@ theorem req1_accepted :
     topic1, w1]
 
 /-- Two valid topics that differ only in their service give relays with different topics, and
-field 1 of the payload serializes to different bytes. -/
+field 1 of the payload encodes distinct schema fields. -/
 theorem services_9_and_10_stay_distinct :
     relay.SubscriptionRelay.impl.try_build (reqFor topic9) = ok (.Ok (relayFor topic9)) ∧
     relay.SubscriptionRelay.impl.try_build (reqFor topic10) = ok (.Ok (relayFor topic10)) ∧
     (relayFor topic9).topic ≠ (relayFor topic10).topic ∧
-    Proto.blob 1 (Proto.uri (absTopic authorityOf (relayFor topic9).topic)) ≠
-      Proto.blob 1 (Proto.uri (absTopic authorityOf (relayFor topic10).topic)) := by
+    UPProtocol.Basics.Field.message 1 (absTopic authorityOf (relayFor topic9).topic).fields ≠
+      UPProtocol.Basics.Field.message 1 (absTopic authorityOf (relayFor topic10).topic).fields := by
   refine ⟨?_, ?_, ?_, by decide⟩
   · simp [relay.SubscriptionRelay.impl.try_build, relay.AuthorityClass.impl.is_named,
       relay.is_concrete_instance, relay.TopicCheckRequest.impl.validate,
@@ -281,11 +283,26 @@ theorem ExpiryWindow_covers_w : type_of% (ExpiryWindow_covers_spec w1 w2) :=
 theorem ExpiryWindow_merge_w : type_of% (ExpiryWindow_merge_spec w1 w2 (absHolder key h2) rfl) :=
   ExpiryWindow_merge_spec w1 w2 (absHolder key h2) rfl
 
+theorem StopDebt_cleared_w : type_of% StopDebt_cleared_spec :=
+  StopDebt_cleared_spec
+
+theorem RelayVersion_major_w : type_of% (RelayVersion_major_spec .V4) :=
+  RelayVersion_major_spec .V4
+
+theorem RelayKind_method_resource_w : type_of% (RelayKind_method_resource_spec .Subscribe) :=
+  RelayKind_method_resource_spec .Subscribe
+
 theorem RelayKind_admits_window_w : type_of% (RelayKind_admits_window_spec .Subscribe w1) :=
   RelayKind_admits_window_spec .Subscribe w1
 
 theorem AuthorityClass_is_valid_host_w : type_of% (AuthorityClass_is_valid_host_spec "a") :=
   AuthorityClass_is_valid_host_spec "a"
+
+theorem AuthorityClass_is_local_w : type_of% (AuthorityClass_is_local_spec "") :=
+  AuthorityClass_is_local_spec ""
+
+theorem AuthorityClass_is_wildcard_w : type_of% (AuthorityClass_is_wildcard_spec "*") :=
+  AuthorityClass_is_wildcard_spec "*"
 
 theorem AuthorityClass_is_named_w : type_of% (AuthorityClass_is_named_spec "a") :=
   AuthorityClass_is_named_spec "a"
@@ -305,8 +322,32 @@ theorem SubscriptionRelay_try_build_w : type_of% (SubscriptionRelay_try_build_sp
 theorem SubscriptionRelay_build_w : type_of% (SubscriptionRelay_build_spec authorityOf authorityOf_inj req1 "a" u1 rfl rfl (by decide) topic1_matches) :=
   SubscriptionRelay_build_spec authorityOf authorityOf_inj req1 "a" u1 rfl rfl (by decide) topic1_matches
 
+theorem SubscriptionRelay_version_w : type_of% (SubscriptionRelay_version_spec (relayFor topic1)) :=
+  SubscriptionRelay_version_spec (relayFor topic1)
+
+theorem SubscriptionRelay_kind_w : type_of% (SubscriptionRelay_kind_spec (relayFor topic1)) :=
+  SubscriptionRelay_kind_spec (relayFor topic1)
+
+theorem SubscriptionRelay_source_instance_w : type_of% (SubscriptionRelay_source_instance_spec (relayFor topic1)) :=
+  SubscriptionRelay_source_instance_spec (relayFor topic1)
+
+theorem SubscriptionRelay_sink_instance_w : type_of% (SubscriptionRelay_sink_instance_spec (relayFor topic1)) :=
+  SubscriptionRelay_sink_instance_spec (relayFor topic1)
+
 theorem SubscriptionRelay_topic_w : type_of% (SubscriptionRelay_topic_spec authorityOf authorityOf_inj req1 "a" u1 rfl rfl (by decide) topic1_matches (relayFor topic1) req1_accepted) :=
   SubscriptionRelay_topic_spec authorityOf authorityOf_inj req1 "a" u1 rfl rfl (by decide) topic1_matches (relayFor topic1) req1_accepted
+
+theorem SubscriptionRelay_major_version_w : type_of% (SubscriptionRelay_major_version_spec (relayFor topic1)) :=
+  SubscriptionRelay_major_version_spec (relayFor topic1)
+
+theorem SubscriptionRelay_sink_resource_w : type_of% (SubscriptionRelay_sink_resource_spec (relayFor topic1)) :=
+  SubscriptionRelay_sink_resource_spec (relayFor topic1)
+
+theorem SubscriptionRelay_ttl_ms_w : type_of% (SubscriptionRelay_ttl_ms_spec (relayFor topic1)) :=
+  SubscriptionRelay_ttl_ms_spec (relayFor topic1)
+
+theorem SubscriptionRelay_window_w : type_of% (SubscriptionRelay_window_spec (relayFor topic1)) :=
+  SubscriptionRelay_window_spec (relayFor topic1)
 
 theorem TopicRelation_code_w : type_of% (TopicRelation_code_spec .Active .V4) :=
   TopicRelation_code_spec .Active .V4
@@ -362,6 +403,9 @@ theorem HolderTable_expire_w : type_of% (HolderTable_expire_spec key t1 2000#u64
 theorem HolderTable_set_peer_status_w : type_of% (HolderTable_set_peer_status_spec p0 key t1 .Pending t1_agree) :=
   HolderTable_set_peer_status_spec p0 key t1 .Pending t1_agree
 
+theorem HolderTable_row_w : type_of% (HolderTable_row_spec t1 0#usize) :=
+  HolderTable_row_spec t1 0#usize
+
 theorem RemoteAttempt_attempt_id_w : type_of% (RemoteAttempt_attempt_id_obs a1) :=
   RemoteAttempt_attempt_id_obs a1
 
@@ -395,8 +439,20 @@ theorem RemoteAttempt_queue_w : type_of% (RemoteAttempt_queue_spec p0 a1 3#u64 s
 theorem RemoteAttempt_supersede_w : type_of% (RemoteAttempt_supersede_spec a1) :=
   RemoteAttempt_supersede_spec a1
 
+theorem ResetCaller_from_caller_type_w : type_of% (ResetCaller_from_caller_type_spec 0#u16) :=
+  ResetCaller_from_caller_type_spec 0#u16
+
 theorem SubscriptionState_new_w : type_of% (SubscriptionState_new_spec (H := 2#usize) p0 key 0#u64) :=
   SubscriptionState_new_spec (H := 2#usize) p0 key 0#u64
+
+theorem SubscriptionState_validate_parts_w : type_of% (SubscriptionState_validate_parts_spec p1SameEpisodeStart) :=
+  SubscriptionState_validate_parts_spec p1SameEpisodeStart
+
+theorem SubscriptionState_from_parts_w : type_of% (SubscriptionState_from_parts_spec p1SameEpisodeStart) :=
+  SubscriptionState_from_parts_spec p1SameEpisodeStart
+
+theorem SubscriptionState_into_parts_w : type_of% (SubscriptionState_into_parts_spec r1) :=
+  SubscriptionState_into_parts_spec r1
 
 theorem SubscriptionState_now_ms_w : type_of% (SubscriptionState_now_ms_obs r1_refines) :=
   SubscriptionState_now_ms_obs r1_refines

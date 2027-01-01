@@ -46,10 +46,10 @@ fn state(parts: StateParts) -> SubscriptionState {
     }
 }
 
-fn holder(key: u64, uses_peer: bool, status: TopicRelation, w: ExpiryWindow) -> SubscriberHolder {
+fn holder(key: u32, uses_peer: bool, status: TopicRelation, w: ExpiryWindow) -> SubscriberHolder {
     SubscriberHolder {
-        client_id: key as u32,
-        caller_key: key,
+        client_id: key,
+        caller_key: u64::from(key),
         uses_peer,
         remote_forwarding: uses_peer,
         status,

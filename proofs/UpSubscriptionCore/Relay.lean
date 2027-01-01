@@ -17,11 +17,6 @@ open UPProtocol UPProtocol.Execution UPProtocol.Execution.Subscription
 
 namespace UpSubscriptionCore
 
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-set_option linter.unusedSimpArgs false
-set_option linter.unreachableTactic false
-
 private theorem uint16_eq_iff (a b : UInt16) : a = b ↔ a.toNat = b.toNat := by
   constructor
   · exact congrArg UInt16.toNat
@@ -90,7 +85,7 @@ theorem classify_cases (h : String) :
   · simp [h1]
   · by_cases h2 : h = "*"
     · simp [h2]
-    · cases h3 : validHost h <;> simp [h1, h2, h3]
+    · cases h3 : validHost h <;> simp [h1, h2]
 
 /-! ## Enumerations -/
 
@@ -174,6 +169,12 @@ theorem TopicRelation_from_code_spec (v : relay.RelayVersion) (field : Option St
             · rfl
 
 /-! ## Validity checks -/
+
+/-- Default remote request TTL matches spec `relay`'s default (300,000 ms) and passes `validTTL`. -/
+theorem DEFAULT_RELAY_TTL_MS_spec :
+    validTTL relay.DEFAULT_RELAY_TTL_MS.val = true ∧
+      relay.DEFAULT_RELAY_TTL_MS.val = 300000 :=
+  ⟨by unfold relay.DEFAULT_RELAY_TTL_MS; decide, by unfold relay.DEFAULT_RELAY_TTL_MS; decide⟩
 
 theorem is_valid_ttl_spec (ttl : Std.U64) :
     relay.is_valid_ttl ttl = ok (validTTL ttl.val) := by
@@ -319,7 +320,7 @@ theorem TopicCheckRequest_validate_spec (req : relay.TopicCheckRequest) (u : Uri
     cases hv : req.version <;> simp only [hv, bind_ok] at hres <;>
       (repeat' split at hres) <;>
       simp only [ok.injEq, core.result.Result.Err.injEq, reduceCtorEq] at hres <;>
-      subst hres <;> simp_all [TopicBroken, absVersion] <;> scalar_tac
+      subst hres <;> simp_all [TopicBroken, absVersion]
 
 theorem TopicRelation_try_from_code_spec (v : relay.RelayVersion) (field : Option Std.U64) :
     ∃ out, relay.TopicRelation.impl.try_from_code v field = ok out ∧
@@ -385,7 +386,7 @@ theorem fields_stop (v : Version) (u : Uri) (o o' : Options) :
 
 /-- The first payload field is the topic, for both commands and both generations. -/
 theorem fields_head (v : Version) (u : Uri) (k : Kind) (o : Options) :
-    (fields v u k o).head? = some (1, Proto.blob 1 (Proto.uri u)) := by
+    (fields v u k o).head? = some (UPProtocol.Basics.Field.message 1 u.fields) := by
   cases v <;> cases k <;> rfl
 
 /-! ## Relay construction -/
@@ -495,7 +496,7 @@ describes, with `hostOf` the shell's injective table of authority names. No prem
 two endpoints: the function compares the keys itself. Both sides refuse together, and the reason
 is a rule the request really breaks. On success every endpoint field and the TTL agree, and the
 returned relay alone determines the spec body. Its topic names `u`, field 1 is
-`Proto.uri` of that topic, and `sr.body` is exactly
+`.message 1 (absTopic hostOf r.topic).fields`, and `sr.body` is exactly
 `fields v (absTopic hostOf r.topic) k (absOptions r.payload_window)`. -/
 theorem SubscriptionRelay_try_build_spec (hostOf : Std.U64 → String)
     (hinj : Function.Injective hostOf) (req : relay.RelayRequest) (host : String) (u : Uri)
@@ -521,7 +522,7 @@ theorem SubscriptionRelay_try_build_spec (hostOf : Std.U64 → String)
         r.remote_instance.val = sr.sink.instanceId.toNat ∧
         r.request_ttl_ms.val = sr.ttl ∧
         absTopic hostOf r.topic = u ∧
-        sr.body.head? = some (1, Proto.blob 1 (Proto.uri (absTopic hostOf r.topic))) ∧
+        sr.body.head? = some (UPProtocol.Basics.Field.message 1 (absTopic hostOf r.topic).fields) ∧
         sr.body = fields v (absTopic hostOf r.topic) k (absOptions r.payload_window)
       | _, _ => False := by
   intro srcU16 dstU16 v k major
@@ -670,7 +671,7 @@ theorem SubscriptionRelay_build_spec (hostOf : Std.U64 → String)
         r.remote_instance.val = sr.sink.instanceId.toNat ∧
         r.request_ttl_ms.val = sr.ttl ∧
         absTopic hostOf r.topic = u ∧
-        sr.body.head? = some (1, Proto.blob 1 (Proto.uri (absTopic hostOf r.topic))) ∧
+        sr.body.head? = some (UPProtocol.Basics.Field.message 1 (absTopic hostOf r.topic).fields) ∧
         sr.body = fields v (absTopic hostOf r.topic) k (absOptions r.payload_window)
       | _, _ => False := by
   intro srcU16 dstU16 v k major
@@ -683,18 +684,16 @@ theorem SubscriptionRelay_build_spec (hostOf : Std.U64 → String)
   · exact ⟨_, rfl, trivial⟩
   · exact ⟨_, rfl, h⟩
 
-private theorem is_named_ok (c : relay.AuthorityClass) :
-    ∃ b, relay.AuthorityClass.impl.is_named c = ok b := by cases c <;> exact ⟨_, rfl⟩
+private theorem is_named_eq (c : relay.AuthorityClass) :
+    relay.AuthorityClass.impl.is_named c = ok (c == .Named) := by cases c <;> rfl
 
 /-- An accepted relay keeps the topic of its request, with no assumption on the request. -/
 theorem SubscriptionRelay_try_build_topic (req : relay.RelayRequest) (r : relay.SubscriptionRelay)
     (h : relay.SubscriptionRelay.impl.try_build req = ok (.Ok r)) : r.topic = req.topic := by
-  obtain ⟨n1, hn1⟩ := is_named_ok req.local_authority
-  obtain ⟨n2, hn2⟩ := is_named_ok req.topic.authority
   obtain ⟨res, _, hres, _⟩ := TopicCheckRequest_validate_agrees
     { version := req.version, topic := req.topic }
   unfold relay.SubscriptionRelay.impl.try_build at h
-  simp only [hn1, hn2, hres, is_valid_ttl_spec, RelayKind_admits_window_spec, bind_ok,
+  simp only [is_named_eq, hres, is_valid_ttl_spec, RelayKind_admits_window_spec, bind_ok,
     relay.is_concrete_instance, lift, expiry.ExpiryWindow.impl.unbounded] at h
   (repeat' split at h) <;> simp only [ok.injEq, core.result.Result.Ok.injEq, reduceCtorEq] at h <;>
     subst h <;> rfl
@@ -706,16 +705,14 @@ theorem SubscriptionRelay_try_build_never_loops (req : relay.RelayRequest)
     (hinst : req.source_instance = req.sink_instance) (r : relay.SubscriptionRelay) :
     relay.SubscriptionRelay.impl.try_build req ≠ ok (.Ok r) := by
   intro h
-  obtain ⟨n1, hn1⟩ := is_named_ok req.local_authority
-  obtain ⟨n2, hn2⟩ := is_named_ok req.topic.authority
   obtain ⟨res, _, hres, _⟩ := TopicCheckRequest_validate_agrees
     { version := req.version, topic := req.topic }
   unfold relay.SubscriptionRelay.impl.try_build at h
-  simp only [hn1, hn2, hres, bind_ok, relay.is_concrete_instance, hkey, hinst, decide_true,
+  simp only [is_named_eq, hres, bind_ok, relay.is_concrete_instance, hkey, hinst, decide_true,
     Bool.and_self, ↓reduceIte] at h
   (repeat' split at h) <;> simp only [ok.injEq, reduceCtorEq] at h
 
-/-- `topic` of an accepted relay is what field 1 of the spec payload serializes. -/
+/-- `topic` of an accepted relay is what field 1 of the spec payload encodes. -/
 theorem SubscriptionRelay_topic_spec (hostOf : Std.U64 → String)
     (hinj : Function.Injective hostOf) (req : relay.RelayRequest) (host : String) (u : Uri)
     (hhost : hostOf req.local_authority_key = host)
@@ -728,7 +725,7 @@ theorem SubscriptionRelay_topic_spec (hostOf : Std.U64 → String)
         (UInt16.ofNat req.sink_instance.val) u (absKind req.kind) (absOptions req.window)
         req.ttl_ms.val = some sr ∧
       t = req.topic ∧ absTopic hostOf t = u ∧
-      sr.body.head? = some (1, Proto.blob 1 (Proto.uri (absTopic hostOf t))) := by
+      sr.body.head? = some (UPProtocol.Basics.Field.message 1 (absTopic hostOf t).fields) := by
   obtain ⟨out, hout, h⟩ :=
     SubscriptionRelay_try_build_spec hostOf hinj req host u hhost hpeer hloc htopic
   rw [hr] at hout

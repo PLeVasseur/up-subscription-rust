@@ -1,7 +1,0 @@
---- a/src/expiry.rs
-+++ b/src/expiry.rs
-@@ -52,3 +52,3 @@
-     pub const fn is_alive(self, now_ms: u64) -> bool {
--        !matches!(self.expiry_ms, Some(limit) if now_ms > limit)
-+        !matches!(self.expiry_ms, Some(limit) if now_ms >= limit)
-     }

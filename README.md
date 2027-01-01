@@ -1,31 +1,32 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # up-subscription-rust (proven from scratch)
 
+> `PRODUCTION = NO-GO` · `SILICON_QUALIFICATION = NO-GO` · `ASIL-B = NO-GO` · `QEMU_EMULATED_ONLY` · `PRODUCT_QUALIFICATION_PASS = false`
+
 The [uProtocol](https://github.com/eclipse-uprotocol) uSubscription service for Rust, grown slice
 by slice with machine-checked evidence. Its safety core decides subscription relays, holder
 lifetimes and the remote Subscribe/Unsubscribe state machine on typed values; it encodes no
 bytes and depends on no wire format. The serialized formats belong to the shell's wire binding.
 
-**PRODUCTION = NO-GO · SILICON_QUALIFICATION = NO-GO · ASIL-B = NO-GO.** No qualified
-toolchain build, ECU silicon or safety case exists yet.
+No qualified toolchain build, ECU silicon or safety case exists yet.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `safety-core/` | Cargo workspace with `up-subscription-core`: Rust Edition 2021, MSRV 1.88, `#![no_std]`, `#![forbid(unsafe_code)]`, no external dependencies, its own `Cargo.lock`. |
-| `proofs/` | Lean 4 refinement proofs of the Charon/Aeneas extraction of `safety-core` against the pinned `up-spec-lean4` specification (see below). |
-| `verification/` | Slice manifests and adapters for the shared `up-verify-harness` toolbox. |
+| `safety-core/` | Cargo workspace with `up-subscription-core`: Rust Edition 2021, MSRV 1.88.0 (`rust-toolchain.toml`), `#![no_std]`, `#![forbid(unsafe_code)]`, zero external dependencies, workspace `safety-core/clippy.toml`, its own `Cargo.lock`. |
+| `proofs/` | Lean 4 refinement proofs of the Charon/Aeneas extraction of `safety-core` against `up-spec-lean4` `v0.12.0` (`6cf520378b293f505533ab382689bcccaa2a30d8`). |
+| `verification/` | Obligations manifest (`verification/obligations.json`), slice manifests, and bare-metal ELF probe/smoke sources. |
+| `.github/workflows/ci.yml` | SHA-pinned stock Cargo and Lake CI workflow (format, clippy, unit/doctest, rustdoc, bare-metal target check, Lake proof build, and theorem-scoped `lake check --paranoid` multi-kernel replay). |
 
 ## Specification pin
 
-The proofs, the oracle and every vendored file under `proofs/UPProtocol/` use
-[`up-spec-lean4`](https://github.com/PLeVasseur/up-spec-lean4) commit
-`695061f85c74c347e10ea158906f6d5efc818c8a`, the only commit that `up-verify-harness` v1.0.0 accepts.
-It predates the split that moves the Protobuf rendering out of the neutral modules, so
-`Execution.SubscriptionWire` still reaches `Basics.Proto` and its payload fields hold bytes.
-The core produces no bytes. The theorems relate its typed values to those fields, including
-field 1, which is `Proto.uri` of the relay's topic.
+`proofs/lakefile.toml` pins [`up-spec-lean4`](https://github.com/PLeVasseur/up-spec-lean4)
+`v0.12.0` (`6cf520378b293f505533ab382689bcccaa2a30d8`). `Execution.SubscriptionWire` builds
+format-neutral `UPProtocol.Basics.Field` lists rather than serialized bytes; field 1 carries
+`Field.message 1 u.fields` for the relay's topic. For offline local Lake builds, pass
+`--packages <json>` pointing `«up-spec-lean4»`, `aeneas`, and transitive Lean packages to local
+checkouts.
 
 ## What the shell supplies
 
@@ -40,8 +41,11 @@ to the core. Caller keys work the same way.
 
 ## Verification
 
-Each slice is checked by `up-verify-harness` `verify_slice.sh`: workspace boundaries, `cargo fmt`,
-Clippy with `-D warnings`, tests and doctests, MSRV 1.88, Miri on four targets, the Charon →
-Aeneas → Lean proof gate with `leanchecker --fresh` and a kernel axiom sweep, a differential
-oracle against the Lean specification with a production mutant, and a target ELF audit with
-QEMU smoke runs.
+Verification runs directly via stock Cargo (`1.88.0`) and stock Lake (`v4.36.0`):
+
+- `cargo +1.88.0 fmt --manifest-path safety-core/Cargo.toml --check`
+- `cargo +1.88.0 clippy --manifest-path safety-core/Cargo.toml --all-targets -- -D warnings`
+- `cargo +1.88.0 test --manifest-path safety-core/Cargo.toml --offline`
+- `RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc --manifest-path safety-core/Cargo.toml --no-deps`
+- `cargo +1.88.0 check --manifest-path safety-core/Cargo.toml --target thumbv7em-none-eabihf --lib`
+- `lake --no-cache --wfail build` in `proofs/` and theorem-scoped `lake check --from-export ... --paranoid`

@@ -144,8 +144,10 @@ fn refusal_then_retry() -> Result<(), StateRefusal> {
 fn other_capacities() -> Result<(), TableFull> {
     fn fill<const H: usize>() -> Result<(), TableFull> {
         let mut table = HolderTable::<H>::new();
-        for key in 0..H as u64 {
-            table.upsert(caller(key))?;
+        for key in 0..H {
+            if let Ok(key) = u64::try_from(key) {
+                table.upsert(caller(key))?;
+            }
         }
         assert_eq!(table.upsert(caller(u64::MAX)), Err(TableFull));
         assert_eq!(table.len(), H);
@@ -231,12 +233,16 @@ fn binding_reads_the_topic_from_the_relay() -> Result<(), RelayError> {
         AUTHORITIES
             .iter()
             .enumerate()
-            .find_map(|(key, &(host, class))| (name == host).then_some((class, key as u64)))
+            .find_map(|(key, &(host, class))| {
+                let key = u64::try_from(key).ok()?;
+                (name == host).then_some((class, key))
+            })
     }
     fn render(relay: &SubscriptionRelay) -> String {
         let t = relay.topic();
-        let host = AUTHORITIES
-            .get(t.authority_key as usize)
+        let host = usize::try_from(t.authority_key)
+            .ok()
+            .and_then(|key| AUTHORITIES.get(key))
             .map_or("?", |entry| entry.0);
         let (service, instance) = (t.service, t.instance_id);
         format!("//{host}/{service}.{instance}/{}/{:X}", t.major, t.resource)

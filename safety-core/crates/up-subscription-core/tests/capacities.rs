@@ -14,10 +14,10 @@ const V4_REMOTE: TopicPolicy = TopicPolicy {
     indefinite: false,
 };
 
-fn holder(key: u64, uses_peer: bool, expiry_ms: u64) -> SubscriberHolder {
+fn holder(key: u32, uses_peer: bool, expiry_ms: u64) -> SubscriberHolder {
     SubscriberHolder {
-        client_id: key as u32,
-        caller_key: key,
+        client_id: key,
+        caller_key: u64::from(key),
         uses_peer,
         remote_forwarding: false,
         status: TopicRelation::Active,
@@ -40,13 +40,15 @@ fn keys<const H: usize>(t: &HolderTable<H>) -> Vec<u64> {
 fn fill_and_refuse<const H: usize>() {
     let mut t: HolderTable<H> = HolderTable::new();
     assert!(t.is_empty() && t.row(H).is_none());
-    for key in 1..=(H as u64) {
+    let cap = u32::try_from(H).unwrap_or(0);
+    assert_eq!(usize::try_from(cap), Ok(H));
+    for key in 1..=cap {
         assert!(t
-            .upsert(holder(key, key % 2 == 1, key.wrapping_add(100)))
+            .upsert(holder(key, key % 2 == 1, u64::from(key).wrapping_add(100)))
             .is_ok());
     }
     assert_eq!(t.len(), H);
-    let expected: Vec<u64> = (1..=(H as u64)).rev().collect();
+    let expected: Vec<u64> = (1..=u64::from(cap)).rev().collect();
     assert_eq!(keys(&t), expected);
     // A new caller is refused unchanged; renewing a tracked caller still fits.
     assert!(t.upsert(holder(99, true, 1)) == Err(TableFull));

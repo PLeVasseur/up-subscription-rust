@@ -10,25 +10,25 @@ open UPProtocol UPProtocol.Execution UPProtocol.Execution.Subscription
 
 namespace UpSubscriptionCore
 
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-set_option linter.unusedSimpArgs false
-set_option linter.unreachableTactic false
-
 theorem ExpiryWindow_unbounded_spec :
     ∃ w, expiry.ExpiryWindow.impl.unbounded = ok w ∧ absOptions w = ({} : Options) :=
   ⟨{ expiry_ms := none, period_ms := none }, rfl, rfl⟩
 
-/-- The reset value of the stop summary: no unresolved, pending or confirmed stop. -/
+/-- The reset value of the stop summary matches the spec's empty `State` debt fields. -/
 theorem StopDebt_cleared_spec :
-    expiry.StopDebt.impl.cleared =
-      ok { unresolved := false, pending_stop_count := 0#u32, latest_confirmed := false } := rfl
+    ∃ d, expiry.StopDebt.impl.cleared = ok d ∧
+      d = { unresolved := false, pending_stop_count := 0#u32, latest_confirmed := false } ∧
+      d.unresolved = ({} : State).unresolved ∧
+      d.pending_stop_count.val = ({} : State).pendingStops.length ∧
+      d.latest_confirmed = ({} : State).lastStopConfirmed :=
+  ⟨{ unresolved := false, pending_stop_count := 0#u32, latest_confirmed := false },
+    rfl, rfl, rfl, rfl, by simp [State.lastStopConfirmed]⟩
 
 theorem u32_ofNat_le_iff (a b : Std.U32) : UInt32.ofNat a.val ≤ UInt32.ofNat b.val ↔ a.val ≤ b.val := by
   have ha : a.val < 2 ^ 32 := by scalar_tac
   have hb : b.val < 2 ^ 32 := by scalar_tac
   rw [UInt32.le_iff_toNat_le]
-  simp [UInt32.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb]
+  simp
 
 theorem ExpiryWindow_is_alive_spec (w : expiry.ExpiryWindow) (now_ms : Std.U64) :
     expiry.ExpiryWindow.impl.is_alive w now_ms = ok (alive now_ms.val (absOptions w)) := by
@@ -51,7 +51,7 @@ theorem ExpiryWindow_covers_spec (shared desired : expiry.ExpiryWindow) :
   obtain ⟨de, dp⟩ := desired
   cases se <;> cases de <;> cases sp <;> cases dp <;>
     simp [expiry.ExpiryWindow.impl.covers, covers, absOptions, u32_ofNat_le_iff] <;>
-    (try split_ifs) <;> (try simp_all) <;> scalar_tac
+    split_ifs <;> simp_all
 
 theorem u32_min_left (a b : Std.U32) (h : a.val ≤ b.val) :
     UInt32.ofNat a.val ⊓ UInt32.ofNat b.val = UInt32.ofNat a.val := by
@@ -75,7 +75,7 @@ theorem ExpiryWindow_merge_spec (first second : expiry.ExpiryWindow) (h : Holder
   simp only [mergeOptions, hh, absOptions]
   cases fe <;> cases se <;> cases fp <;> cases sp <;>
     simp [expiry.ExpiryWindow.impl.merge] <;>
-    (try split_ifs) <;> (try simp only [bind_ok]) <;> refine ⟨_, rfl, ?_⟩ <;>
+    split_ifs <;> (try simp only [bind_ok]) <;> refine ⟨_, rfl, ?_⟩ <;>
     simp_all [u32_min_left, u32_min_right] <;> omega
 
 end UpSubscriptionCore

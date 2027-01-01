@@ -22,11 +22,6 @@ open UPProtocol UPProtocol.Execution UPProtocol.Execution.Subscription
 
 namespace UpSubscriptionCore
 
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-set_option linter.unusedSimpArgs false
-set_option linter.unreachableTactic false
-
 /-- The cached policy facts of one row are the spec's values for its caller. -/
 structure HolderAgree (p : Policy) (uriOf : Std.U64 → Uri) (h : holders.SubscriberHolder) :
     Prop where
@@ -65,8 +60,6 @@ def absRows (uriOf : Std.U64 → Uri) (l : List (Option holders.SubscriberHolder
 @[simp] theorem absRows_some (uriOf : Std.U64 → Uri) (h : holders.SubscriberHolder)
     (l : List (Option holders.SubscriberHolder)) :
     absRows uriOf (some h :: l) = absHolder uriOf h :: absRows uriOf l := rfl
-
-theorem cells_eq {H : Std.Usize} (t : holders.HolderTable H) : cells t = rowsOf t.slots := rfl
 
 theorem absHolders_eq {H : Std.Usize} (uriOf : Std.U64 → Uri) (t : holders.HolderTable H) :
     absHolders uriOf t = absRows uriOf (rowsOf t.slots) := rfl
@@ -161,7 +154,8 @@ theorem slot_hits_eq (o : Option holders.SubscriberHolder) (test : holders.SlotT
   cases test <;> cases o <;>
     simp [holders.slot_hits, holders.slot_hits_keyed, slotHits, holders.is_peer, holders.is_alive_slot, holders.is_other,
       holders.slot_covered, ExpiryWindow_is_alive_spec, ExpiryWindow_covers_spec] <;>
-    split_ifs <;> simp_all <;> scalar_tac
+    split_ifs <;>
+    first | (simp_all; done) | (simp_all; scalar_tac)
 
 theorem any_slot_loop_step {H : Std.Usize} (slots : Array holders.HolderSlot H) (test : holders.SlotTest)
     (hit : Bool) (i : Std.Usize) (hi : i.val < H.val) :
@@ -236,7 +230,7 @@ theorem is_sample_due_eq (h : holders.SubscriberHolder) (version : relay.RelayVe
         rw [UScalar.cast_val_eq, Nat.mod_eq_of_lt hlt64]
       have hper : (UInt32.ofNat pv.val).toNat = pv.val := by
         have : pv.val < 2 ^ 32 := by scalar_tac
-        simp [Nat.mod_eq_of_lt this]
+        simp
       have hspec := U64.checked_add_bv_spec prev (UScalar.cast .U64 pv)
       simp only [lift, bind_ok, Option.map_some, Option.getD_some, hper]
       cases hadd : U64.checked_add prev (UScalar.cast .U64 pv) with
@@ -264,9 +258,14 @@ theorem SubscriberHolder_is_sample_due_spec (p : Policy) (uriOf : Std.U64 → Ur
       (sample p s).log = s.log ++ (if b then [Output.sampled h.client_id.val] else []) ∧
       (sample p s).holders =
         [if b then { absHolder uriOf h with last := some now_ms.val } else absHolder uriOf h] := by
-  refine ⟨_, is_sample_due_eq h version now_ms, ?_, ?_⟩ <;> unfold sample <;> rw [hrows, hnow] <;>
-    simp only [List.filter_cons, List.filter_nil, List.map_cons, List.map_nil, absHolder] <;>
-    rw [← hagree.forwarding, ← hv] <;> split_ifs <;> simp_all
+  refine ⟨_, is_sample_due_eq h version now_ms, ?_, ?_⟩
+  · unfold sample; rw [hrows, hnow]
+    simp only [List.filter_cons, List.filter_nil, absHolder]
+    rw [← hagree.forwarding, ← hv]
+    split_ifs <;> simp_all
+  · unfold sample; rw [hrows, hnow]
+    simp only [List.map_cons, List.map_nil, absHolder]
+    rw [← hagree.forwarding, ← hv]
 
 /-! ## Per-slot steps -/
 
@@ -424,16 +423,17 @@ def leaveDue (p : Policy) (rows : List Holder) (k : Uri) : Bool :=
   let others := rows.filter (·.uri != k)
   p.usesPeer k && stopDue p ((member.map Holder.status).getD .off) member.isSome others.isEmpty
 
-/-- `leaveDue` is exactly the stop decision inside the frozen `leaveKey`: on a valid topic and
-endpoints, `leaveKey` issues one remote stop precisely when `leaveDue` holds. -/
+/-- `leaveDue` is exactly the stop decision inside `leaveKey` for a departing peer-dependent
+holder on a valid topic and endpoints. -/
 theorem leaveKey_uses_leaveDue (p : Policy) (s : State) (k : Uri)
     (htopic : validTopic p.version p.topic = true)
-    (hends : (p.remote && !p.endpointsValid) = false) :
+    (hends : (p.remote && !p.endpointsValid) = false)
+    (hpeer : p.usesPeer k = true) :
     leaveKey p s (some k) =
       (let t := retire p (persist p s (s.holders.filter (·.uri != k)) true)
        let u := if leaveDue p s.holders k then issue p t .stop {} else t
        { u with log := u.log ++ [.ok] }) := by
-  simp [leaveKey, leaveDue, htopic, hends]
+  simp [leaveKey, leaveDue, htopic, hends, hpeer]
 
 
 /-! ## Construction, size and lookup -/
@@ -470,7 +470,7 @@ theorem len_loop_step {H : Std.Usize} (t : holders.HolderTable H) (count i : Std
   have hi' : i < H := by scalar_tac
   simp only [holders.HolderTable.impl.len_loop, holders.HolderTable.impl.len_loop.body]
   conv_lhs => rw [loop.eq_1]
-  simp only [hi', decide_true, ite_true, slot_at_eq, bind_ok, lift, core.option.Option.is_some]
+  simp only [hi', ite_true, slot_at_eq, bind_ok, lift, core.option.Option.is_some]
   split <;> simp_all
 
 theorem len_loop_done {H : Std.Usize} (t : holders.HolderTable H) (count i : Std.Usize)
@@ -601,7 +601,7 @@ theorem pick_fold (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf) (k
           | none => simp [pickP] at h1
           | some x =>
             simp only [pickP, Option.filter_some] at h1
-            split_ifs at h1 <;> simp_all
+            split_ifs at h1; simp_all
       · right; exact List.mem_cons_of_mem _ h1
 
 theorem HolderTable_find_spec {H : Std.Usize} (uriOf : Std.U64 → Uri) (hinj : Function.Injective uriOf)
@@ -771,7 +771,6 @@ theorem HolderTable_aggregate_peer_demand_spec {H : Std.Usize} (p : Policy) (s :
     _ none 0#usize (by simp) rfl (by simp [foldOptMerge])
   simp only [hloop, bind_ok]
   have hmatch := foldOptMerge_eq_foldl rows
-  try simp only [← hrowsDef]
   rw [← hfold] at hmatch
   cases o3 with
   | none =>

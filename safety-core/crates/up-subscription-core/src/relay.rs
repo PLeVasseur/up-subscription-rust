@@ -179,7 +179,7 @@ pub enum TopicError {
 impl core::fmt::Display for TopicError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::InvalidAuthority => "topic authority is not a valid host",
             Self::WildcardAuthority => "topic authority is the wildcard",
             Self::LocalAuthority => "v4 topic authority is empty",
@@ -335,7 +335,7 @@ pub enum RelayError {
 impl core::fmt::Display for RelayError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::SourceAuthority => "local authority is not a concrete host",
             Self::SourceInstance => "source instance is zero or the wildcard",
             Self::SinkAuthority => "topic authority is not a concrete host",
@@ -499,6 +499,10 @@ impl SubscriptionRelay {
             local_instance: r.source_instance,
             remote_instance: r.sink_instance,
             topic: r.topic,
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "guarded above by is_valid_ttl (<= MAX_RELAY_TTL_MS == u32::MAX); u32::try_from is not const in Rust 1.88"
+            )]
             request_ttl_ms: r.ttl_ms as u32,
             payload_window: match r.kind {
                 RelayKind::Subscribe => r.window,
@@ -584,7 +588,7 @@ pub enum StatusCodeError {
 impl core::fmt::Display for StatusCodeError {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad(match self {
+        f.write_str(match self {
             Self::Missing => "v4 status code is absent",
             Self::Unknown => "status code is not defined for this service generation",
         })

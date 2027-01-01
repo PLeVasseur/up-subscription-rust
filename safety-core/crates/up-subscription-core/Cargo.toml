@@ -12,6 +12,7 @@ description = "Wire-neutral no_std uSubscription relay descriptors, expiry windo
 # directory on its own and rejects manifests that inherit from a parent.
 [lints.rust]
 unsafe_code = "forbid"
+dead_code = "deny"
 missing_docs = "deny"
 unused_must_use = "deny"
 unreachable_pub = "deny"
@@ -23,6 +24,11 @@ unexpected_cfgs = { level = "deny", check-cfg = ["cfg(charon)"] }
 broken_intra_doc_links = "deny"
 private_intra_doc_links = "deny"
 invalid_rust_codeblocks = "deny"
+bare_urls = "deny"
+invalid_codeblock_attributes = "deny"
+invalid_html_tags = "deny"
+unescaped_backticks = "deny"
+redundant_explicit_links = "deny"
 
 [lints.clippy]
 # Panic freedom and `no_std` hygiene.
@@ -36,6 +42,13 @@ unimplemented = "deny"
 unreachable = "deny"
 std_instead_of_core = "deny"
 alloc_instead_of_core = "deny"
+disallowed_methods = "forbid"
+disallowed_types = "forbid"
+disallowed_macros = "forbid"
+ignore_without_reason = "deny"
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
 # Public API shape. `clippy.toml` makes these apply to exported items.
 must_use_candidate = "deny"
 missing_errors_doc = "deny"

@@ -77,7 +77,7 @@ pub struct TableFull;
 impl core::fmt::Display for TableFull {
     #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.pad("every slot of the holder table holds another caller")
+        f.write_str("every slot of the holder table holds another caller")
     }
 }
 

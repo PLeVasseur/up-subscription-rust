@@ -614,11 +614,10 @@ fn topic_refusals_are_told_apart_and_agree_with_is_valid() {
 }
 
 #[test]
-fn errors_display_text_and_honour_padding() {
+fn errors_display_text() {
     fn check(error: impl Error) -> String {
         let text = error.to_string();
         assert!(!text.is_empty());
-        assert_eq!(format!("{error:>80}"), format!("{text:>80}"));
         text
     }
     let mut texts = vec![

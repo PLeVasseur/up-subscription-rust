@@ -14,11 +14,6 @@ open Aeneas Aeneas.Std Result
 
 namespace UpSubscriptionCore
 
-set_option linter.unusedTactic false
-set_option linter.unnecessarySeqFocus false
-set_option linter.unusedSimpArgs false
-set_option linter.unreachableTactic false
-
 /-! ## `Clone` -/
 
 theorem ExpiryWindow_clone (x : expiry.ExpiryWindow) :
