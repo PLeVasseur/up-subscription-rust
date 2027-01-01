@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Holder tables, remote attempts, and subscription state transitions.
-#![expect(clippy::unreachable, reason = "the fixtures are valid by construction")]
 
 use up_subscription_core::{
     AttemptPhase, AttemptTiming, ExpiryWindow, HolderTable as Table, RelayKind, RelayVersion,
@@ -39,11 +38,9 @@ fn window(expiry_ms: Option<u64>, period_ms: Option<u32>) -> ExpiryWindow {
 }
 
 /// Assemble a state from valid fixtures.
+#[cfg(test)]
 fn state(parts: StateParts) -> SubscriptionState {
-    match SubscriptionState::from_parts(parts) {
-        Ok(s) => s,
-        Err(_) => unreachable!("invalid state fixture"),
-    }
+    SubscriptionState::from_parts(parts).expect("invalid state fixture")
 }
 
 fn holder(key: u32, uses_peer: bool, status: TopicRelation, w: ExpiryWindow) -> SubscriberHolder {
@@ -82,10 +79,11 @@ fn base(now_ms: u64, episode: u64, next: u64, holders: HolderTable) -> StatePart
     parts
 }
 
+#[cfg(test)]
 fn attempt(kind: RelayKind, now_ms: u64, episode: u64, id: u64) -> RemoteAttempt {
     state(base(now_ms, episode, id, HolderTable::new()))
         .plan_attempt(kind, TIMING, window(Some(9_000), Some(50)))
-        .unwrap_or_else(|| unreachable!())
+        .expect("valid attempt fixture")
 }
 
 /// Drive a fresh attempt to `phase` through the public transitions only.
@@ -551,9 +549,8 @@ fn s2_b1_cross_generation_and_boundary_invariants() {
                 p.sequence = 1;
                 p
             };
-            let Err(error) = SubscriptionState::from_parts(make()) else {
-                unreachable!()
-            };
+            let error = SubscriptionState::from_parts(make())
+                .expect_err("cross-episode state parts must be refused");
             assert_eq!(error.refusal, refusal);
             assert_eq!(error.parts, make());
             let mut p = error.parts;
@@ -575,9 +572,8 @@ fn s2_b1_cross_generation_and_boundary_invariants() {
     // Relax one rule at a time. Each refusal returns the entire next input.
     let refuse = |p, reason| {
         assert_eq!(SubscriptionState::validate_parts(&p), Err(reason));
-        let Err(error) = SubscriptionState::from_parts(p) else {
-            unreachable!()
-        };
+        let error =
+            SubscriptionState::from_parts(p).expect_err("invalid state parts must be refused");
         assert_eq!(error.refusal, reason);
         error.parts
     };

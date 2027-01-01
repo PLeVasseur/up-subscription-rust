@@ -171,4 +171,67 @@ theorem SubscriberHolder_eq (a b : holders.SubscriberHolder) :
     by_cases h4 : af = bf <;> by_cases h5 : ast = bst <;> by_cases h6 : aw = bw <;>
     by_cases h7 : al = bl <;> simp [h1, h2, h3, h4, h5, h6, h7]
 
+/-! ## `PartialEq::ne` (trait dictionaries) -/
+
+theorem RelayVersion_ne (a b : relay.RelayVersion) :
+    relay.RelayVersion.Insts.CoreCmpPartialEqRelayVersion.ne a b = ok (decide (a ≠ b)) := by
+  simp [RelayVersion_eq]
+
+theorem TopicRelation_ne (a b : relay.TopicRelation) :
+    relay.TopicRelation.Insts.CoreCmpPartialEqTopicRelation.ne a b = ok (decide (a ≠ b)) := by
+  simp [TopicRelation_eq]
+
+theorem RelayKind_ne (a b : relay.RelayKind) :
+    relay.RelayKind.Insts.CoreCmpPartialEqRelayKind.ne a b = ok (decide (a ≠ b)) := by
+  simp [RelayKind_eq]
+
+theorem AuthorityClass_ne (a b : relay.AuthorityClass) :
+    relay.AuthorityClass.Insts.CoreCmpPartialEqAuthorityClass.ne a b = ok (decide (a ≠ b)) := by
+  simp [AuthorityClass_eq]
+
+theorem TopicError_ne (a b : relay.TopicError) :
+    relay.TopicError.Insts.CoreCmpPartialEqTopicError.ne a b = ok (decide (a ≠ b)) := by
+  simp [TopicError_eq]
+
+theorem RelayError_ne (a b : relay.RelayError) :
+    relay.RelayError.Insts.CoreCmpPartialEqRelayError.ne a b = ok (decide (a ≠ b)) := by
+  simp [RelayError_eq]
+
+theorem StatusCodeError_ne (a b : relay.StatusCodeError) :
+    relay.StatusCodeError.Insts.CoreCmpPartialEqStatusCodeError.ne a b = ok (decide (a ≠ b)) := by
+  simp [StatusCodeError_eq]
+
+theorem AttemptPhase_ne (a b : state.AttemptPhase) :
+    state.AttemptPhase.Insts.CoreCmpPartialEqAttemptPhase.ne a b = ok (decide (a ≠ b)) := by
+  simp [AttemptPhase_eq]
+
+theorem StateRefusal_ne (a b : state.StateRefusal) :
+    state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal.ne a b = ok (decide (a ≠ b)) := by
+  simp [StateRefusal_eq]
+
+theorem ResetCaller_ne (a b : state.ResetCaller) :
+    state.ResetCaller.Insts.CoreCmpPartialEqResetCaller.ne a b = ok (decide (a ≠ b)) := by
+  simp [ResetCaller_eq]
+
+theorem ResetError_ne (a b : state.ResetError) :
+    state.ResetError.Insts.CoreCmpPartialEqResetError.ne a b = ok (decide (a ≠ b)) := by
+  simp [ResetError_eq]
+
+theorem TableFull_ne (a b : holders.TableFull) :
+    holders.TableFull.Insts.CoreCmpPartialEqTableFull.ne a b = ok (decide (a ≠ b)) := by
+  simp [TableFull_eq]
+
+theorem ExpiryWindow_ne (a b : expiry.ExpiryWindow) :
+    expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.ne a b = ok (decide (a ≠ b)) := by
+  simp [ExpiryWindow_eq]
+
+theorem StopDebt_ne (a b : expiry.StopDebt) :
+    expiry.StopDebt.Insts.CoreCmpPartialEqStopDebt.ne a b = ok (decide (a ≠ b)) := by
+  simp [StopDebt_eq]
+
+theorem SubscriberHolder_ne (a b : holders.SubscriberHolder) :
+    holders.SubscriberHolder.Insts.CoreCmpPartialEqSubscriberHolder.ne a b =
+      ok (decide (a ≠ b)) := by
+  simp [SubscriberHolder_eq]
+
 end UpSubscriptionCore

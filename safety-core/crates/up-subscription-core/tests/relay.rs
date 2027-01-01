@@ -2,7 +2,6 @@
 // Copyright (c) 2026 Contributors to the Eclipse uProtocol Project
 
 //! Status code points, topic and relay checks, expiry windows, and value equality.
-#![expect(clippy::unreachable, reason = "the fixtures are valid by construction")]
 
 use up_subscription_core::{
     is_valid_ttl, AttemptPhase, AuthorityClass, ExpiryWindow, RelayKind, RelayRequest,
@@ -176,9 +175,7 @@ fn relay_options_and_build() {
         window: w,
         ttl_ms: 1_000,
     };
-    let Some(relay) = SubscriptionRelay::build(request) else {
-        unreachable!("valid v3 stop relay")
-    };
+    let relay = SubscriptionRelay::build(request).expect("valid v3 stop relay");
     assert!(relay.version() == RelayVersion::V3 && relay.kind() == RelayKind::Unsubscribe);
     let fields = (
         relay.source_instance(),
@@ -195,9 +192,7 @@ fn relay_options_and_build() {
         kind: RelayKind::Subscribe,
         ..request
     };
-    let Some(start) = SubscriptionRelay::build(start) else {
-        unreachable!("valid v4 start relay")
-    };
+    let start = SubscriptionRelay::build(start).expect("valid v4 start relay");
     assert_eq!((start.major_version(), start.sink_resource()), (4, 1));
     assert!(start.window() == w);
     let same_host_same_instance = RelayRequest {

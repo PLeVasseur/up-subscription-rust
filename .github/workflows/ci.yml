@@ -22,8 +22,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  CARGO_INCREMENTAL: "0"
-  CARGO_TERM_COLOR: "never"
   LAKE_NO_CACHE: "1"
   LAKE_ARTIFACT_CACHE: "false"
   LAKE_RESTORE_ARTIFACTS: "false"
@@ -35,41 +33,22 @@ env:
 
 jobs:
   rust:
-    if: github.event_name != 'pull_request_target'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Rust 1.88.0 toolchain and bare-metal target
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.88.0 --profile minimal \
-            --component rustfmt --component clippy \
-            --target thumbv7em-none-eabihf
-
-      - name: Run stock cargo fmt, clippy, test, doc, and bare-metal check
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo +1.88.0 fmt --manifest-path safety-core/Cargo.toml --check
-          cargo +1.88.0 clippy --manifest-path safety-core/Cargo.toml \
-            --locked --all-targets -- -D warnings
-          cargo +1.88.0 test --manifest-path safety-core/Cargo.toml --locked
-          RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc \
-            --manifest-path safety-core/Cargo.toml --locked --no-deps
-          cargo +1.88.0 check --manifest-path safety-core/Cargo.toml \
-            --locked --target thumbv7em-none-eabihf --lib
-
-      - name: Record mandatory disclosures
-        if: always()
-        shell: bash
-        run: |
-          printf '### rust\n> %s\n' "$UP_DISCLOSURES" \
-            >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+    uses: PLeVasseur/up-verify-harness/.github/workflows/rust-stock.yml@ad770347f787d953c022ef660fbef0dfca4170c2
+    with:
+      manifest-path: "safety-core/Cargo.toml"
+      toolchain: "1.88.0"
+      all-features: false
+      run-doc: true
+      deny-config: "deny.toml"
+      run-elf: true
+      elf-crate-dir: "safety-core/crates/up-subscription-core"
+      elf-probe: "verification/elf/probe.rs"
+      elf-smoke: "verification/elf/smoke.rs"
+      elf-targets: "all"
+      elf-qemu: true
+      elf-stack-budget: "4096"
+      tools-repo: "PLeVasseur/up-verify-harness"
+      tools-ref: "ad770347f787d953c022ef660fbef0dfca4170c2"
 
   lean:
     if: github.event_name != 'pull_request_target'
@@ -81,21 +60,28 @@ jobs:
           path: repo
           persist-credentials: false
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: "PLeVasseur/up-verify-harness"
+          ref: "ad770347f787d953c022ef660fbef0dfca4170c2"
+          path: tools
+          persist-credentials: false
+
+      # Cache elan toolchains, Aeneas backend, and fetched Lake packages only;
+      # omit repo/proofs/.lake/build so stale .olean files never leak.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.elan
-            repo/proofs/.lake
             aeneas
+            repo/proofs/.lake/packages
           key: >-
-            lean-${{ runner.os }}-${{ runner.arch }}-${{
+            lean-sub-${{ runner.os }}-${{ runner.arch }}-${{
             hashFiles('repo/proofs/lean-toolchain', 'repo/proofs/lakefile.toml',
-            'repo/proofs/lake-manifest.json', 'repo/proofs/**/*.lean') }}
-          restore-keys: >-
-            lean-${{ runner.os }}-${{ runner.arch }}-${{
-            hashFiles('repo/proofs/lean-toolchain', 'repo/proofs/lake-manifest.json') }}-
+            'repo/proofs/lake-manifest.json', 'repo/proofs/SPEC_PIN.json',
+            'tools/UpLeanCheck/lean-toolchain') }}
 
-      - name: Install elan, Lean toolchain, and pinned Aeneas backend
+      - name: Install elan, Lean toolchains, and pinned Aeneas backend
         shell: bash
         run: |
           set -euo pipefail
@@ -129,9 +115,13 @@ jobs:
             tar -xzf "$tmp/elan.tgz" -C "$tmp" --no-same-owner --no-same-permissions
             "$tmp/elan-init" -y --no-modify-path --default-toolchain none
           fi
-          tc="$(tr -d '[:space:]' <repo/proofs/lean-toolchain)"
-          elan toolchain install "$tc"
-          elan default "$tc"
+          proj_tc="$(tr -d '[:space:]' <repo/proofs/lean-toolchain)"
+          tools_tc="$(tr -d '[:space:]' <tools/UpLeanCheck/lean-toolchain)"
+          elan toolchain install "$proj_tc"
+          if [ "$tools_tc" != "$proj_tc" ]; then
+            elan toolchain install "$tools_tc"
+          fi
+          elan default "$proj_tc"
           printf '%s\n' "$HOME/.elan/bin" >>"$GITHUB_PATH"
           if [ ! -f aeneas/backends/lean/lakefile.lean ]; then
             mkdir -p aeneas
@@ -143,59 +133,109 @@ jobs:
             tar -xzf "$tmp/aeneas.tgz" -C aeneas --no-same-owner --no-same-permissions
           fi
 
-      - name: Build Lean proofs and run theorem-scoped paranoid multi-kernel replay
+      - name: Build proofs, run up-lean-check, Nanoda replay, and paranoid 6-kernel check
         shell: bash
         run: |
           set -euo pipefail
-          if ! command -v bwrap >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends bubblewrap
-          fi
           tmp="$(mktemp -d)"
           trap 'rm -rf -- "$tmp"' EXIT
-          cd repo/proofs
-          env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
-            -u LAKE_OVERRIDE_LEAN -u LEAN \
-            -u LAKE_NO_CACHE -u LAKE_ARTIFACT_CACHE -u LAKE_RESTORE_ARTIFACTS \
-            lake exe cache get
-          env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
-            -u LAKE_OVERRIDE_LEAN -u LEAN \
-            lake --no-cache --wfail build
-          env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
-            -u LAKE_OVERRIDE_LEAN -u LEAN \
-            lake env leanexport UpSubscriptionCoreAllProofs -- \
-              UpSubscriptionCore.Witness.SubscriptionRelay_try_build_w \
-              UpSubscriptionCore.Witness.SubscriptionRelay_topic_w \
-              UpSubscriptionCore.Witness.TopicCheckRequest_validate_w \
-              UpSubscriptionCore.Witness.TopicRelation_try_from_code_w \
-              UpSubscriptionCore.Witness.ExpiryWindow_merge_w \
-              UpSubscriptionCore.Witness.StopDebt_cleared_w \
-              UpSubscriptionCore.DEFAULT_RELAY_TTL_MS_spec \
-              UpSubscriptionCore.Witness.HolderTable_upsert_w \
-              UpSubscriptionCore.Witness.HolderTable_remove_w \
-              UpSubscriptionCore.Witness.HolderTable_is_stop_due_w \
-              UpSubscriptionCore.Witness.HolderTable_aggregate_peer_demand_w \
-              UpSubscriptionCore.Witness.SubscriberHolder_is_sample_due_w \
-              UpSubscriptionCore.Witness.SubscriptionState_validate_parts_w \
-              UpSubscriptionCore.Witness.SubscriptionState_from_parts_w \
-              UpSubscriptionCore.Witness.SubscriptionState_age_w \
-              UpSubscriptionCore.Witness.SubscriptionState_plan_attempt_w \
-              UpSubscriptionCore.Witness.SubscriptionState_apply_fanout_w \
-              UpSubscriptionCore.Witness.SubscriptionState_fire_timer_w \
-              UpSubscriptionCore.Witness.SubscriptionState_queue_retry_w \
-              UpSubscriptionCore.Witness.SubscriptionState_reset_w \
-              UpSubscriptionCore.Witness.SubscriptionState_is_expiry_stop_due_w \
-              UpSubscriptionCore.SubscriptionState_age_preserves_valid \
-              UpSubscriptionCore.ExpiryWindow_eq \
-              UpSubscriptionCore.StopDebt_eq \
-              UpSubscriptionCore.SubscriberHolder_eq \
-              UpSubscriptionCore.Witness.services_9_and_10_stay_distinct \
-              UpSubscriptionCore.Witness.same_instance_decided_by_keys \
-              UpSubscriptionCore.Witness.expiry_stop_owed_only_before_age \
-              >"$tmp/scoped.ndjson"
-          env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
-            -u LAKE_OVERRIDE_LEAN -u LEAN \
-            lake check --from-export "$tmp/scoped.ndjson" --paranoid
+
+          (
+            cd repo/proofs
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              -u LAKE_NO_CACHE -u LAKE_ARTIFACT_CACHE -u LAKE_RESTORE_ARTIFACTS \
+              lake exe cache get
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake --no-cache --wfail build
+          )
+          (
+            cd tools/UpLeanCheck
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake --no-cache --wfail build
+          )
+
+          spec_dir="$(cd repo/proofs/.lake/packages/up-spec-lean4 && pwd)"
+          pinned_commit="$(jq -r '.commit' repo/proofs/SPEC_PIN.json)"
+          actual_commit="$(git -C "$spec_dir" rev-parse HEAD)"
+          if [ "$actual_commit" != "$pinned_commit" ]; then
+            echo "::error::up-spec-lean4 commit mismatch: expected $pinned_commit, got $actual_commit"
+            exit 1
+          fi
+
+          roots_file="$tmp/nanoda_roots.txt"
+          json_out="$tmp/audit.json"
+
+          # Always pass --spec ahead of --project so local vendored UPProtocol cannot shadow pinned spec.
+          if ! (
+            cd repo/proofs
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake env ../../tools/UpLeanCheck/.lake/build/bin/up-lean-check proofs \
+                --spec "$spec_dir" \
+                --project . \
+                --gen-prefix UpSubscriptionCore \
+                --root UpSubscriptionCoreAllProofs \
+                --export-roots "$roots_file" \
+                --json >"$json_out"
+          ); then
+            cat "$json_out" >&2 || true
+            exit 1
+          fi
+          cat "$json_out"
+
+          mapfile -t mod_roots < <(jq -r '.roots[]' "$json_out")
+          mapfile -t decl_roots <"$roots_file"
+          if [ "${#mod_roots[@]}" -eq 0 ] || [ "${#decl_roots[@]}" -eq 0 ]; then
+            echo "::error::up-lean-check produced zero module or Nanoda declaration roots"
+            exit 1
+          fi
+
+          sysroot="$(cd repo/proofs && lean --print-prefix)"
+          leanexport="${sysroot}/bin/leanexport"
+          nanoda_bin="${sysroot}/bin/nanoda_bin"
+          if [ ! -x "$leanexport" ] || [ ! -x "$nanoda_bin" ]; then
+            echo "::error::Missing leanexport or nanoda_bin in ${sysroot}/bin"
+            exit 1
+          fi
+
+          proj_lean_path="$(
+            cd repo/proofs
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake env printenv LEAN_PATH
+          )"
+          export_lean_path="${spec_dir}/.lake/build/lib/lean:${proj_lean_path}"
+
+          export_ndjson="$tmp/export.ndjson"
+          LEAN_PATH="$export_lean_path" "$leanexport" "${mod_roots[@]}" -- "${decl_roots[@]}" >"$export_ndjson"
+
+          cat <<'EOF' >"$tmp/nanoda.json"
+          {
+            "use_stdin": true,
+            "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"],
+            "unpermitted_axiom_hard_error": true,
+            "nat_extension": true,
+            "string_extension": true,
+            "num_threads": 2,
+            "stack_size_bytes": 134217728,
+            "print_success_message": false
+          }
+          EOF
+          "$nanoda_bin" "$tmp/nanoda.json" <"$export_ndjson"
+
+          # GitHub ubuntu-24.04 AppArmor blocks unprivileged bwrap network loopback
+          # (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`). Run
+          # `--inadvisably-no-sandbox` inside the ephemeral GitHub runner VM only;
+          # local runs keep default bwrap sandboxing.
+          (
+            cd repo/proofs
+            env -u MIMALLOC_PURGE_DELAY -u LEAN_CC -u LEAN_AR -u LEAN_SYSROOT \
+              -u LAKE_OVERRIDE_LEAN -u LEAN \
+              lake check --from-export="$export_ndjson" --paranoid --inadvisably-no-sandbox
+          )
 
       - name: Record mandatory disclosures
         if: always()

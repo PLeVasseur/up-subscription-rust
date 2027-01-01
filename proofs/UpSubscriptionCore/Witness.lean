@@ -6,14 +6,14 @@ import UpSubscriptionCore.State
 /-!
 # Non-vacuity witnesses (A01)
 
-Every obligation in `verification/obligations.json` is applied here to concrete values, so the
+Every public operation's refinement theorem is applied here to concrete values, so the
 premises of every refinement theorem are inhabited. The fixture is the default spec policy `p0`
 (v4, local host `a`, topic host `b`, a distinct peer), an injective caller map `key`, a holder
 table of capacity 2 holding one peer-dependent subscriber `h1`, and the state `r1` that holds it,
 which refines the spec state `s1` (`r1_refines`). Authority names are read through the injective
 table `authorityOf` (key 1 is the local host `a`, key 2 the topic host `b`). Each witness theorem's
-proof term is the obligation applied to its arguments.
-The hand-written fixtures below precede the 87 witnesses listed in `verification/obligations.json`.
+proof term is the refinement theorem applied to its arguments.
+The hand-written fixtures below precede the 87 concrete operation witnesses.
 -/
 
 open Aeneas Aeneas.Std Result
