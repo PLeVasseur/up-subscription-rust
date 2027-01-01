@@ -37,6 +37,13 @@ deriving instance DecidableEq for state.ResetError
 deriving instance DecidableEq for expiry.ExpiryWindow
 deriving instance DecidableEq for expiry.StopDebt
 deriving instance DecidableEq for holders.SubscriberHolder
+deriving instance DecidableEq for relay.TopicAddress
+deriving instance DecidableEq for relay.TopicCheckRequest
+deriving instance DecidableEq for relay.TopicPolicy
+deriving instance DecidableEq for relay.RelayRequest
+deriving instance DecidableEq for relay.SubscriptionRelay
+deriving instance DecidableEq for state.AttemptTiming
+deriving instance DecidableEq for state.RemoteAttempt
 
 /-- Rust `RelayVersion` as spec `Version`. -/
 def absVersion : relay.RelayVersion → Version

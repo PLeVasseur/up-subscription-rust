@@ -83,7 +83,7 @@ structure holders.HolderTable (H : Std.Usize) where
   slots : Array holders.HolderSlot H
 
 /-- [up_subscription_core::holders::SlotTest]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 173:0-182:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 196:0-205:1 -/
 @[discriminant isize]
 inductive holders.SlotTest where
 | Peer : holders.SlotTest
@@ -92,7 +92,7 @@ inductive holders.SlotTest where
 | Uncovered : expiry.ExpiryWindow → holders.SlotTest
 
 /-- [up_subscription_core::holders::SlotEdit]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 186:0-193:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 209:0-216:1 -/
 @[discriminant isize]
 inductive holders.SlotEdit where
 | Drop : Std.U64 → holders.SlotEdit
@@ -188,7 +188,7 @@ inductive relay.RelayError where
 | ExpirationTooLate : relay.RelayError
 
 /-- [up_subscription_core::relay::SubscriptionRelay]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 441:0-449:1
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 442:0-450:1
     Visibility: public -/
 structure relay.SubscriptionRelay where
   relay_version : relay.RelayVersion
@@ -200,7 +200,7 @@ structure relay.SubscriptionRelay where
   payload_window : expiry.ExpiryWindow
 
 /-- [up_subscription_core::relay::StatusCodeError]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 576:0-581:1
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 581:0-586:1
     Visibility: public -/
 @[discriminant isize]
 inductive relay.StatusCodeError where
@@ -225,7 +225,7 @@ structure state.AttemptTiming where
   rpc_deadline_ms : Std.U64
 
 /-- [up_subscription_core::state::RemoteAttempt]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 70:0-79:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 71:0-80:1
     Visibility: public -/
 structure state.RemoteAttempt where
   wire_id : Std.U64
@@ -238,7 +238,7 @@ structure state.RemoteAttempt where
   request_deadline_ms : Std.U64
 
 /-- [up_subscription_core::state::StateParts]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 170:0-201:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 171:0-202:1
     Visibility: public -/
 structure state.StateParts (H : Std.Usize) where
   now_ms : Std.U64
@@ -258,7 +258,7 @@ structure state.StateParts (H : Std.Usize) where
   peer_sequence : Option Std.U64
 
 /-- [up_subscription_core::state::StateRefusal]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 209:0-235:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 248:0-274:1
     Visibility: public -/
 @[discriminant isize]
 inductive state.StateRefusal where
@@ -276,14 +276,14 @@ inductive state.StateRefusal where
 | PeerSequenceAhead : state.StateRefusal
 
 /-- [up_subscription_core::state::StatePartsError]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 275:0-280:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 315:0-320:1
     Visibility: public -/
 structure state.StatePartsError (H : Std.Usize) where
   refusal : state.StateRefusal
   parts : state.StateParts H
 
 /-- [up_subscription_core::state::ResetCaller]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 302:0-307:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 342:0-347:1
     Visibility: public -/
 @[discriminant isize]
 inductive state.ResetCaller where
@@ -291,7 +291,7 @@ inductive state.ResetCaller where
 | Other : state.ResetCaller
 
 /-- [up_subscription_core::state::ResetError]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 324:0-329:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 364:0-369:1
     Visibility: public -/
 @[discriminant isize]
 inductive state.ResetError where
@@ -299,7 +299,7 @@ inductive state.ResetError where
 | EpisodeExhausted : state.ResetError
 
 /-- [up_subscription_core::state::SubscriptionState]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 362:0-364:1
+    Source: 'crates/up-subscription-core/src/state.rs', lines 403:0-405:1
     Visibility: public -/
 structure state.SubscriptionState (H : Std.Usize) where
   parts : state.StateParts H

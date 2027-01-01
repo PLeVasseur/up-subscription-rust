@@ -132,8 +132,8 @@ impl AuthorityClass {
 /// serialize it. Derive `authority` and `authority_key` together in a single lookup
 /// of the same canonical entry. The core cannot detect a mismatched class and key.
 #[must_use]
-#[derive(Copy, Clone)]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq, Hash))]
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug, Hash))]
 pub struct TopicAddress {
     /// Authority class of the topic host.
     pub authority: AuthorityClass,
@@ -198,8 +198,8 @@ impl core::error::Error for TopicError {}
 
 /// A topic admission question for one service generation (spec `validTopic`).
 #[must_use]
-#[derive(Copy, Clone)]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct TopicCheckRequest {
     /// Service generation whose rules apply.
     pub version: RelayVersion,
@@ -265,8 +265,8 @@ impl TopicCheckRequest {
 
 /// The deployment facts of spec `Policy` that this core consumes.
 #[must_use]
-#[derive(Copy, Clone)]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct TopicPolicy {
     /// Service rules (`Policy.version`).
     pub version: RelayVersion,
@@ -281,8 +281,8 @@ pub struct TopicPolicy {
 /// Resolve each endpoint's class and key together from one canonical table entry,
 /// using the same table for the local authority and the topic authority.
 #[must_use]
-#[derive(Copy, Clone)]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct RelayRequest {
     /// Service generation, also used to validate `topic`.
     pub version: RelayVersion,
@@ -437,7 +437,8 @@ impl core::error::Error for RelayError {
 /// };
 /// ```
 #[must_use]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct SubscriptionRelay {
     relay_version: RelayVersion,
     command: RelayKind,

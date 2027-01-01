@@ -10,8 +10,8 @@
 //! the modules `UPProtocol.Spec.Execution.SubscriptionWire` and
 //! `UPProtocol.Spec.Execution.Subscription`, with concrete non-vacuity witnesses in
 //! `proofs/UpSubscriptionCore/Witness.lean`. The specification only refuses, so the
-//! refusal reasons are defined here. The specification is `up-spec-lean4` `v0.12.0` at
-//! commit `6cf520378b293f505533ab382689bcccaa2a30d8` (recorded in `proofs/SPEC_PIN.json`).
+//! refusal reasons are defined here. The specification is `up-spec-lean4` `v0.12.1` at
+//! commit `ef16835a8a83b422f54e35fefe436079d826e693` (recorded in `proofs/SPEC_PIN.json`).
 //!
 //! `PRODUCTION = NO-GO` · `SILICON_QUALIFICATION = NO-GO` · `ASIL-B = NO-GO` ·
 //! `QEMU_EMULATED_ONLY` · `PRODUCT_QUALIFICATION_PASS = false`.

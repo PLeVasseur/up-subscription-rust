@@ -440,8 +440,138 @@ def holders.HolderSlot.Insts.CoreMarkerCopy : core.marker.Copy
 @[global_simps, irreducible]
 def holders.EMPTY_SLOT : holders.HolderSlot := { holder := none }
 
+/-- [up_subscription_core::holders::slot_at]:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 319:0-324:1 -/
+def holders.slot_at
+  {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize) :
+  Result (Option holders.SubscriberHolder)
+  := do
+  let s ← lift (Array.to_slice slots)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
+      holders.HolderSlot) s index
+  match o with
+  | none => ok none
+  | some cell => ok cell.holder
+
+/-- [up_subscription_core::holders::next_filled]: loop body 0:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 159:4-162:5 -/
+@[rust_loop_body]
+def holders.next_filled_loop.body
+  {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize)
+  (found : Option holders.SubscriberHolder) :
+  Result (ControlFlow (Std.Usize × (Option holders.SubscriberHolder)) ((Option
+    holders.SubscriberHolder) × Std.Usize))
+  := do
+  if index < H
+  then
+    let b := core.option.Option.is_none found
+    if b
+    then
+      let found1 ← holders.slot_at slots index
+      let index1 ← lift (core.num.Usize.saturating_add index 1#usize)
+      ok (cont (index1, found1))
+    else ok (done (found, index))
+  else ok (done (found, index))
+
+/-- [up_subscription_core::holders::next_filled]: loop 0:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 159:4-162:5 -/
+@[rust_loop]
+def holders.next_filled_loop
+  {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize)
+  (found : Option holders.SubscriberHolder) :
+  Result ((Option holders.SubscriberHolder) × Std.Usize)
+  := do
+  loop
+    (fun (index1, found1) => holders.next_filled_loop.body slots index1 found1)
+    (index, found)
+
+/-- [up_subscription_core::holders::next_filled]:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 154:0-164:1 -/
+@[reducible]
+def holders.next_filled
+  {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize) :
+  Result ((Option holders.SubscriberHolder) × Std.Usize)
+  := do
+  holders.next_filled_loop slots index none
+
+/-- [up_subscription_core::holders::{impl core::cmp::PartialEq<up_subscription_core::holders::HolderTable<H>> for up_subscription_core::holders::HolderTable<H>}::eq]: loop body 0:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 171:8-181:9
+    Visibility: public -/
+@[rust_loop_body]
+def holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq_loop.body
+  {H : Std.Usize} (self : holders.HolderTable H)
+  (other : holders.HolderTable H) (i : Std.Usize) (j : Std.Usize) (same : Bool)
+  :
+  Result (ControlFlow (Std.Usize × Std.Usize × Bool) Bool)
+  := do
+  if same && ((i < H) || (j < H))
+  then
+    let (left, next_i) ← holders.next_filled self.slots i
+    let (right, next_j) ← holders.next_filled other.slots j
+    match left with
+    | none =>
+      match right with
+      | none => ok (cont (next_i, next_j, true))
+      | some _ => ok (cont (next_i, next_j, false))
+    | some a =>
+      match right with
+      | none => ok (cont (next_i, next_j, false))
+      | some b =>
+        let same1 ←
+          holders.SubscriberHolder.Insts.CoreCmpPartialEqSubscriberHolder.eq a
+            b
+        ok (cont (next_i, next_j, same1))
+  else ok (done same)
+
+/-- [up_subscription_core::holders::{impl core::cmp::PartialEq<up_subscription_core::holders::HolderTable<H>> for up_subscription_core::holders::HolderTable<H>}::eq]: loop 0:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 171:8-181:9
+    Visibility: public -/
+@[rust_loop]
+def holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq_loop
+  {H : Std.Usize} (self : holders.HolderTable H)
+  (other : holders.HolderTable H) (i : Std.Usize) (j : Std.Usize) (same : Bool)
+  :
+  Result Bool
+  := do
+  loop
+    (fun (i1, j1, same1) =>
+      holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq_loop.body self
+      other i1 j1 same1)
+    (i, j, same)
+
+/-- [up_subscription_core::holders::{impl core::cmp::PartialEq<up_subscription_core::holders::HolderTable<H>> for up_subscription_core::holders::HolderTable<H>}::eq]:
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 167:4-183:5
+    Visibility: public -/
+@[reducible]
+def holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq
+  {H : Std.Usize} (self : holders.HolderTable H)
+  (other : holders.HolderTable H) :
+  Result Bool
+  := do
+  holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq_loop self other
+    0#usize 0#usize true
+
+/-- Trait implementation: [up_subscription_core::holders::{impl core::cmp::PartialEq<up_subscription_core::holders::HolderTable<H>> for up_subscription_core::holders::HolderTable<H>}]
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 166:0-184:1 -/
+@[reducible]
+def holders.HolderTable.Insts.CoreCmpPartialEqHolderTable (H : Std.Usize) :
+  core.cmp.PartialEq (holders.HolderTable H) (holders.HolderTable H) := {
+  eq := holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq
+}
+
+/-- Trait implementation: [up_subscription_core::holders::{impl core::cmp::Eq for up_subscription_core::holders::HolderTable<H>}]
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 186:0-186:45 -/
+@[reducible]
+impl_def holders.HolderTable.Insts.CoreCmpEq (H : Std.Usize) : core.cmp.Eq
+  (holders.HolderTable H) := {
+  partialEqInst := holders.HolderTable.Insts.CoreCmpPartialEqHolderTable H
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    (holders.HolderTable.Insts.CoreCmpEq H)
+}
+
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::new]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 333:4-337:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 356:4-360:5
     Visibility: public -/
 def holders.HolderTable.impl.new
   (H : Std.Usize) : Result (holders.HolderTable H) := do
@@ -449,14 +579,14 @@ def holders.HolderTable.impl.new
   ok { slots := a }
 
 /-- [up_subscription_core::holders::{impl core::default::Default for up_subscription_core::holders::HolderTable<H>}::default]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 166:4-168:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 189:4-191:5
     Visibility: public -/
 def holders.HolderTable.Insts.CoreDefaultDefault.default
   (H : Std.Usize) : Result (holders.HolderTable H) := do
   holders.HolderTable.impl.new H
 
 /-- Trait implementation: [up_subscription_core::holders::{impl core::default::Default for up_subscription_core::holders::HolderTable<H>}]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 165:0-169:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 188:0-192:1 -/
 @[reducible]
 def holders.HolderTable.Insts.CoreDefaultDefault (H : Std.Usize) :
   core.default.Default (holders.HolderTable H) := {
@@ -464,14 +594,14 @@ def holders.HolderTable.Insts.CoreDefaultDefault (H : Std.Usize) :
 }
 
 /-- [up_subscription_core::holders::{impl core::clone::Clone for up_subscription_core::holders::SlotTest}::clone]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 172:15-172:20
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 195:15-195:20
     Visibility: public -/
 def holders.SlotTest.Insts.CoreCloneClone.clone
   (self : holders.SlotTest) : Result holders.SlotTest := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::holders::{impl core::clone::Clone for up_subscription_core::holders::SlotTest}]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 172:15-172:20 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 195:15-195:20 -/
 @[reducible]
 def holders.SlotTest.Insts.CoreCloneClone : core.clone.Clone holders.SlotTest
   := {
@@ -479,7 +609,7 @@ def holders.SlotTest.Insts.CoreCloneClone : core.clone.Clone holders.SlotTest
 }
 
 /-- Trait implementation: [up_subscription_core::holders::{impl core::marker::Copy for up_subscription_core::holders::SlotTest}]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 172:9-172:13 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 195:9-195:13 -/
 @[reducible]
 def holders.SlotTest.Insts.CoreMarkerCopy : core.marker.Copy holders.SlotTest
   := {
@@ -487,14 +617,14 @@ def holders.SlotTest.Insts.CoreMarkerCopy : core.marker.Copy holders.SlotTest
 }
 
 /-- [up_subscription_core::holders::{impl core::clone::Clone for up_subscription_core::holders::SlotEdit}::clone]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 185:15-185:20
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 208:15-208:20
     Visibility: public -/
 def holders.SlotEdit.Insts.CoreCloneClone.clone
   (self : holders.SlotEdit) : Result holders.SlotEdit := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::holders::{impl core::clone::Clone for up_subscription_core::holders::SlotEdit}]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 185:15-185:20 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 208:15-208:20 -/
 @[reducible]
 def holders.SlotEdit.Insts.CoreCloneClone : core.clone.Clone holders.SlotEdit
   := {
@@ -502,7 +632,7 @@ def holders.SlotEdit.Insts.CoreCloneClone : core.clone.Clone holders.SlotEdit
 }
 
 /-- Trait implementation: [up_subscription_core::holders::{impl core::marker::Copy for up_subscription_core::holders::SlotEdit}]
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 185:9-185:13 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 208:9-208:13 -/
 @[reducible]
 def holders.SlotEdit.Insts.CoreMarkerCopy : core.marker.Copy holders.SlotEdit
   := {
@@ -510,7 +640,7 @@ def holders.SlotEdit.Insts.CoreMarkerCopy : core.marker.Copy holders.SlotEdit
 }
 
 /-- [up_subscription_core::holders::is_peer]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 195:0-197:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 218:0-220:1 -/
 def holders.is_peer
   (slot : Option holders.SubscriberHolder) : Result Bool := do
   match slot with
@@ -520,7 +650,7 @@ def holders.is_peer
               else ok false
 
 /-- [up_subscription_core::holders::slot_covered]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 199:0-201:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 222:0-224:1 -/
 def holders.slot_covered
   (slot : Option holders.SubscriberHolder) (shared : expiry.ExpiryWindow) :
   Result Bool
@@ -540,7 +670,7 @@ def holders.slot_covered
   ok (¬ b)
 
 /-- [up_subscription_core::holders::fold_peer]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 203:0-209:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 226:0-232:1 -/
 def holders.fold_peer
   (acc : Option expiry.ExpiryWindow) (slot : Option holders.SubscriberHolder) :
   Result (Option expiry.ExpiryWindow)
@@ -562,7 +692,7 @@ def holders.fold_peer
       else ok acc
 
 /-- [up_subscription_core::holders::drop_key]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 211:0-216:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 234:0-239:1 -/
 def holders.drop_key
   (slot : Option holders.SubscriberHolder) (key : Std.U64) :
   Result (Option holders.SubscriberHolder)
@@ -574,7 +704,7 @@ def holders.drop_key
               else ok none
 
 /-- [up_subscription_core::holders::pick_key]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 218:0-224:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 241:0-247:1 -/
 def holders.pick_key
   (acc : Option holders.SubscriberHolder)
   (slot : Option holders.SubscriberHolder) (key : Std.U64) :
@@ -590,7 +720,7 @@ def holders.pick_key
   | some _ => ok acc
 
 /-- [up_subscription_core::holders::is_other]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 226:0-228:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 249:0-251:1 -/
 def holders.is_other
   (slot : Option holders.SubscriberHolder) (key : Std.U64) : Result Bool := do
   match slot with
@@ -600,7 +730,7 @@ def holders.is_other
               else ok false
 
 /-- [up_subscription_core::holders::keep_alive]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 230:0-235:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 253:0-258:1 -/
 def holders.keep_alive
   (slot : Option holders.SubscriberHolder) (now_ms : Std.U64) :
   Result (Option holders.SubscriberHolder)
@@ -614,7 +744,7 @@ def holders.keep_alive
     else ok none
 
 /-- [up_subscription_core::holders::is_alive_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 237:0-239:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 260:0-262:1 -/
 def holders.is_alive_slot
   (slot : Option holders.SubscriberHolder) (now_ms : Std.U64) :
   Result Bool
@@ -628,7 +758,7 @@ def holders.is_alive_slot
     else ok false
 
 /-- [up_subscription_core::holders::map_peer]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 241:0-249:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 264:0-272:1 -/
 def holders.map_peer
   (slot : Option holders.SubscriberHolder) (relation : relay.TopicRelation) :
   Result (Option holders.SubscriberHolder)
@@ -641,7 +771,7 @@ def holders.map_peer
     else ok slot
 
 /-- [up_subscription_core::holders::is_slot_stop_due]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 251:0-264:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 274:0-287:1 -/
 def holders.is_slot_stop_due
   (slot : Option holders.SubscriberHolder) (policy : relay.TopicPolicy)
   (last : Bool) :
@@ -664,7 +794,7 @@ def holders.is_slot_stop_due
     ok ((h.uses_peer && policy.remote) && last1)
 
 /-- [up_subscription_core::holders::slot_hits_keyed]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 277:0-285:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 300:0-308:1 -/
 def holders.slot_hits_keyed
   (slot : Option holders.SubscriberHolder) (test : holders.SlotTest) :
   Result Bool
@@ -678,7 +808,7 @@ def holders.slot_hits_keyed
     ok (¬ b)
 
 /-- [up_subscription_core::holders::slot_hits]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 268:0-274:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 291:0-297:1 -/
 def holders.slot_hits
   (slot : Option holders.SubscriberHolder) (test : holders.SlotTest) :
   Result Bool
@@ -690,7 +820,7 @@ def holders.slot_hits
   | holders.SlotTest.Uncovered _ => holders.slot_hits_keyed slot test
 
 /-- [up_subscription_core::holders::edit_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 287:0-293:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 310:0-316:1 -/
 def holders.edit_slot
   (slot : Option holders.SubscriberHolder) (edit : holders.SlotEdit) :
   Result (Option holders.SubscriberHolder)
@@ -700,22 +830,8 @@ def holders.edit_slot
   | holders.SlotEdit.KeepAlive now_ms => holders.keep_alive slot now_ms
   | holders.SlotEdit.SetPeer relation => holders.map_peer slot relation
 
-/-- [up_subscription_core::holders::slot_at]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 296:0-301:1 -/
-def holders.slot_at
-  {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize) :
-  Result (Option holders.SubscriberHolder)
-  := do
-  let s ← lift (Array.to_slice slots)
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice
-      holders.HolderSlot) s index
-  match o with
-  | none => ok none
-  | some cell => ok cell.holder
-
 /-- [up_subscription_core::holders::put_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 304:0-308:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 327:0-331:1 -/
 def holders.put_slot
   {H : Std.Usize} (slots : Array holders.HolderSlot H) (index : Std.Usize)
   (slot : Option holders.SubscriberHolder) :
@@ -733,7 +849,7 @@ def holders.put_slot
     ok (to_slice_mut_back s1)
 
 /-- [up_subscription_core::holders::any_slot]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 314:4-317:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 337:4-340:5 -/
 @[rust_loop_body]
 def holders.any_slot_loop.body
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -749,7 +865,7 @@ def holders.any_slot_loop.body
   else ok (done hit)
 
 /-- [up_subscription_core::holders::any_slot]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 314:4-317:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 337:4-340:5 -/
 @[rust_loop]
 def holders.any_slot_loop
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -761,7 +877,7 @@ def holders.any_slot_loop
     (hit, index)
 
 /-- [up_subscription_core::holders::any_slot]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 311:0-319:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 334:0-342:1 -/
 @[reducible]
 def holders.any_slot
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -771,7 +887,7 @@ def holders.any_slot
   holders.any_slot_loop slots test false 0#usize
 
 /-- [up_subscription_core::holders::edit_slots]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 324:4-328:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 347:4-351:5 -/
 @[rust_loop_body]
 def holders.edit_slots_loop.body
   {H : Std.Usize} (edit : holders.SlotEdit)
@@ -789,7 +905,7 @@ def holders.edit_slots_loop.body
   else ok (done slots)
 
 /-- [up_subscription_core::holders::edit_slots]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 324:4-328:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 347:4-351:5 -/
 @[rust_loop]
 def holders.edit_slots_loop
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -801,7 +917,7 @@ def holders.edit_slots_loop
     (slots, index)
 
 /-- [up_subscription_core::holders::edit_slots]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 322:0-329:1 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 345:0-352:1 -/
 @[reducible]
 def holders.edit_slots
   {H : Std.Usize} (slots : Array holders.HolderSlot H)
@@ -811,7 +927,7 @@ def holders.edit_slots
   holders.edit_slots_loop slots edit 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 342:8-345:9 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:8-368:9 -/
 @[rust_loop_body]
 def holders.HolderTable.impl.find_loop.body
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64)
@@ -828,7 +944,7 @@ def holders.HolderTable.impl.find_loop.body
   else ok (done found)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 342:8-345:9 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:8-368:9 -/
 @[rust_loop]
 def holders.HolderTable.impl.find_loop
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64)
@@ -841,7 +957,7 @@ def holders.HolderTable.impl.find_loop
     (found, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::find]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 339:4-347:5 -/
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 362:4-370:5 -/
 @[reducible]
 def holders.HolderTable.impl.find
   {H : Std.Usize} (self : holders.HolderTable H) (key : Std.U64) :
@@ -850,7 +966,7 @@ def holders.HolderTable.impl.find
   holders.HolderTable.impl.find_loop self key none 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 354:8-359:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 377:8-382:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.len_loop.body
@@ -871,7 +987,7 @@ def holders.HolderTable.impl.len_loop.body
   else ok (done count)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 354:8-359:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 377:8-382:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.len_loop
@@ -885,7 +1001,7 @@ def holders.HolderTable.impl.len_loop
     (count, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::len]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 351:4-361:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 374:4-384:5
     Visibility: public -/
 @[reducible]
 def holders.HolderTable.impl.len
@@ -893,7 +1009,7 @@ def holders.HolderTable.impl.len
   holders.HolderTable.impl.len_loop self 0#usize 0#usize
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::is_empty]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 365:4-367:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 388:4-390:5
     Visibility: public -/
 def holders.HolderTable.impl.is_empty
   {H : Std.Usize} (self : holders.HolderTable H) : Result Bool := do
@@ -901,7 +1017,7 @@ def holders.HolderTable.impl.is_empty
   ok (i = 0#usize)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::read_status]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 370:4-375:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:4-398:5
     Visibility: public -/
 def holders.HolderTable.impl.read_status
   {H : Std.Usize} (self : holders.HolderTable H) (caller_key : Std.U64) :
@@ -913,14 +1029,14 @@ def holders.HolderTable.impl.read_status
   | some holder => ok holder.status
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::has_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 379:4-381:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 402:4-404:5
     Visibility: public -/
 def holders.HolderTable.impl.has_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) : Result Bool := do
   holders.any_slot self.slots holders.SlotTest.Peer
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::has_alive_holder]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 385:4-387:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 408:4-410:5
     Visibility: public -/
 def holders.HolderTable.impl.has_alive_holder
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64) :
@@ -929,7 +1045,7 @@ def holders.HolderTable.impl.has_alive_holder
   holders.any_slot self.slots (holders.SlotTest.Alive now_ms)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:8-396:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 416:8-419:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.aggregate_peer_demand_loop.body
@@ -947,7 +1063,7 @@ def holders.HolderTable.impl.aggregate_peer_demand_loop.body
   else ok (done merged)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 393:8-396:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 416:8-419:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.aggregate_peer_demand_loop
@@ -962,7 +1078,7 @@ def holders.HolderTable.impl.aggregate_peer_demand_loop
     (merged, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::aggregate_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 390:4-405:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 413:4-428:5
     Visibility: public -/
 def holders.HolderTable.impl.aggregate_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) (policy : relay.TopicPolicy) :
@@ -978,7 +1094,7 @@ def holders.HolderTable.impl.aggregate_peer_demand
     else ok w
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::covers_peer_demand]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 410:4-412:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 433:4-435:5
     Visibility: public -/
 def holders.HolderTable.impl.covers_peer_demand
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64)
@@ -990,7 +1106,7 @@ def holders.HolderTable.impl.covers_peer_demand
   ok (b && (¬ b1))
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::is_stop_due]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 417:4-420:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 440:4-443:5
     Visibility: public -/
 def holders.HolderTable.impl.is_stop_due
   {H : Std.Usize} (self : holders.HolderTable H) (policy : relay.TopicPolicy)
@@ -1002,7 +1118,7 @@ def holders.HolderTable.impl.is_stop_due
   holders.is_slot_stop_due o policy (¬ b)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]: loop body 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 436:8-447:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 459:8-470:9
     Visibility: public -/
 @[rust_loop_body]
 def holders.HolderTable.impl.upsert_loop.body
@@ -1034,7 +1150,7 @@ def holders.HolderTable.impl.upsert_loop.body
   else ok (done (self, rows, full))
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]: loop 0:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 436:8-447:9
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 459:8-470:9
     Visibility: public -/
 @[rust_loop]
 def holders.HolderTable.impl.upsert_loop
@@ -1050,7 +1166,7 @@ def holders.HolderTable.impl.upsert_loop
     (rows, full, next, index)
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::upsert]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 429:4-453:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 452:4-476:5
     Visibility: public -/
 def holders.HolderTable.impl.upsert
   {H : Std.Usize} (self : holders.HolderTable H)
@@ -1068,7 +1184,7 @@ def holders.HolderTable.impl.upsert
   else ok (core.result.Result.Ok (), { slots := rows2 })
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::remove]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 456:4-460:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 479:4-483:5
     Visibility: public -/
 def holders.HolderTable.impl.remove
   {H : Std.Usize} (self : holders.HolderTable H) (caller_key : Std.U64) :
@@ -1079,7 +1195,7 @@ def holders.HolderTable.impl.remove
   ok (found, { slots := a })
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::expire]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 463:4-465:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 486:4-488:5
     Visibility: public -/
 def holders.HolderTable.impl.expire
   {H : Std.Usize} (self : holders.HolderTable H) (now_ms : Std.U64) :
@@ -1089,7 +1205,7 @@ def holders.HolderTable.impl.expire
   ok { slots := a }
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::set_peer_status]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 468:4-470:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 491:4-493:5
     Visibility: public -/
 def holders.HolderTable.impl.set_peer_status
   {H : Std.Usize} (self : holders.HolderTable H)
@@ -1100,7 +1216,7 @@ def holders.HolderTable.impl.set_peer_status
   ok { slots := a }
 
 /-- [up_subscription_core::holders::{up_subscription_core::holders::HolderTable<H>}::row]:
-    Source: 'crates/up-subscription-core/src/holders.rs', lines 474:4-476:5
+    Source: 'crates/up-subscription-core/src/holders.rs', lines 497:4-499:5
     Visibility: public -/
 def holders.HolderTable.impl.row
   {H : Std.Usize} (self : holders.HolderTable H) (index : Std.Usize) :
@@ -1449,6 +1565,60 @@ def relay.TopicAddress.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := relay.TopicAddress.Insts.CoreCloneClone
 }
 
+/-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicAddress> for up_subscription_core::relay::TopicAddress}::eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 135:22-135:31
+    Visibility: public -/
+def relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress.eq
+  (self : relay.TopicAddress) (other : relay.TopicAddress) : Result Bool := do
+  if self.authority_key = other.authority_key
+  then
+    if self.service = other.service
+    then
+      if self.instance_id = other.instance_id
+      then
+        if self.major = other.major
+        then
+          if self.resource = other.resource
+          then
+            relay.AuthorityClass.Insts.CoreCmpPartialEqAuthorityClass.eq
+              self.authority other.authority
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicAddress> for up_subscription_core::relay::TopicAddress}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 135:22-135:31 -/
+@[reducible]
+def relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress : core.cmp.PartialEq
+  relay.TopicAddress relay.TopicAddress := {
+  eq := relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress.eq
+}
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::TopicAddress}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 135:22-135:31 -/
+@[reducible]
+def relay.TopicAddress.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq relay.TopicAddress := {
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicAddress}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 135:33-135:35
+    Visibility: public -/
+def relay.TopicAddress.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : relay.TopicAddress) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicAddress}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 135:33-135:35 -/
+@[reducible]
+def relay.TopicAddress.Insts.CoreCmpEq : core.cmp.Eq relay.TopicAddress := {
+  partialEqInst := relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress
+  assert_fields_are_eq :=
+    relay.TopicAddress.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::relay::{impl core::clone::Clone for up_subscription_core::relay::TopicError}::clone]:
     Source: 'crates/up-subscription-core/src/relay.rs', lines 155:15-155:20
     Visibility: public -/
@@ -1526,6 +1696,55 @@ def relay.TopicCheckRequest.Insts.CoreCloneClone : core.clone.Clone
 def relay.TopicCheckRequest.Insts.CoreMarkerCopy : core.marker.Copy
   relay.TopicCheckRequest := {
   cloneInst := relay.TopicCheckRequest.Insts.CoreCloneClone
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicCheckRequest> for up_subscription_core::relay::TopicCheckRequest}::eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 201:22-201:31
+    Visibility: public -/
+def relay.TopicCheckRequest.Insts.CoreCmpPartialEqTopicCheckRequest.eq
+  (self : relay.TopicCheckRequest) (other : relay.TopicCheckRequest) :
+  Result Bool
+  := do
+  let b ←
+    relay.RelayVersion.Insts.CoreCmpPartialEqRelayVersion.eq self.version
+      other.version
+  if b
+  then
+    relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress.eq self.topic
+      other.topic
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicCheckRequest> for up_subscription_core::relay::TopicCheckRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 201:22-201:31 -/
+@[reducible]
+def relay.TopicCheckRequest.Insts.CoreCmpPartialEqTopicCheckRequest :
+  core.cmp.PartialEq relay.TopicCheckRequest relay.TopicCheckRequest := {
+  eq := relay.TopicCheckRequest.Insts.CoreCmpPartialEqTopicCheckRequest.eq
+}
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::TopicCheckRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 201:22-201:31 -/
+@[reducible]
+def relay.TopicCheckRequest.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq relay.TopicCheckRequest := {
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicCheckRequest}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 201:33-201:35
+    Visibility: public -/
+def relay.TopicCheckRequest.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : relay.TopicCheckRequest) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicCheckRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 201:33-201:35 -/
+@[reducible]
+def relay.TopicCheckRequest.Insts.CoreCmpEq : core.cmp.Eq
+  relay.TopicCheckRequest := {
+  partialEqInst :=
+    relay.TopicCheckRequest.Insts.CoreCmpPartialEqTopicCheckRequest
+  assert_fields_are_eq :=
+    relay.TopicCheckRequest.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::TopicCheckRequest}::is_valid]:
@@ -1615,6 +1834,51 @@ def relay.TopicPolicy.Insts.CoreMarkerCopy : core.marker.Copy relay.TopicPolicy
   cloneInst := relay.TopicPolicy.Insts.CoreCloneClone
 }
 
+/-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicPolicy> for up_subscription_core::relay::TopicPolicy}::eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 268:22-268:31
+    Visibility: public -/
+def relay.TopicPolicy.Insts.CoreCmpPartialEqTopicPolicy.eq
+  (self : relay.TopicPolicy) (other : relay.TopicPolicy) : Result Bool := do
+  if self.remote = other.remote
+  then
+    if self.indefinite = other.indefinite
+    then
+      relay.RelayVersion.Insts.CoreCmpPartialEqRelayVersion.eq self.version
+        other.version
+    else ok false
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::TopicPolicy> for up_subscription_core::relay::TopicPolicy}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 268:22-268:31 -/
+@[reducible]
+def relay.TopicPolicy.Insts.CoreCmpPartialEqTopicPolicy : core.cmp.PartialEq
+  relay.TopicPolicy relay.TopicPolicy := {
+  eq := relay.TopicPolicy.Insts.CoreCmpPartialEqTopicPolicy.eq
+}
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::TopicPolicy}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 268:22-268:31 -/
+@[reducible]
+def relay.TopicPolicy.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq relay.TopicPolicy := {
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicPolicy}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 268:33-268:35
+    Visibility: public -/
+def relay.TopicPolicy.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : relay.TopicPolicy) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::TopicPolicy}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 268:33-268:35 -/
+@[reducible]
+def relay.TopicPolicy.Insts.CoreCmpEq : core.cmp.Eq relay.TopicPolicy := {
+  partialEqInst := relay.TopicPolicy.Insts.CoreCmpPartialEqTopicPolicy
+  assert_fields_are_eq :=
+    relay.TopicPolicy.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::relay::{impl core::clone::Clone for up_subscription_core::relay::RelayRequest}::clone]:
     Source: 'crates/up-subscription-core/src/relay.rs', lines 284:15-284:20
     Visibility: public -/
@@ -1636,6 +1900,81 @@ def relay.RelayRequest.Insts.CoreCloneClone : core.clone.Clone
 def relay.RelayRequest.Insts.CoreMarkerCopy : core.marker.Copy
   relay.RelayRequest := {
   cloneInst := relay.RelayRequest.Insts.CoreCloneClone
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::RelayRequest> for up_subscription_core::relay::RelayRequest}::eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 284:22-284:31
+    Visibility: public -/
+def relay.RelayRequest.Insts.CoreCmpPartialEqRelayRequest.eq
+  (self : relay.RelayRequest) (other : relay.RelayRequest) : Result Bool := do
+  if self.local_authority_key = other.local_authority_key
+  then
+    if self.source_instance = other.source_instance
+    then
+      if self.sink_instance = other.sink_instance
+      then
+        if self.ttl_ms = other.ttl_ms
+        then
+          let b ←
+            relay.RelayVersion.Insts.CoreCmpPartialEqRelayVersion.eq
+              self.version other.version
+          if b
+          then
+            let b1 ←
+              relay.RelayKind.Insts.CoreCmpPartialEqRelayKind.eq self.kind
+                other.kind
+            if b1
+            then
+              let b2 ←
+                relay.AuthorityClass.Insts.CoreCmpPartialEqAuthorityClass.eq
+                  self.local_authority other.local_authority
+              if b2
+              then
+                let b3 ←
+                  relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress.eq
+                    self.topic other.topic
+                if b3
+                then
+                  expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.eq
+                    self.window other.window
+                else ok false
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::RelayRequest> for up_subscription_core::relay::RelayRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 284:22-284:31 -/
+@[reducible]
+def relay.RelayRequest.Insts.CoreCmpPartialEqRelayRequest : core.cmp.PartialEq
+  relay.RelayRequest relay.RelayRequest := {
+  eq := relay.RelayRequest.Insts.CoreCmpPartialEqRelayRequest.eq
+}
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::RelayRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 284:22-284:31 -/
+@[reducible]
+def relay.RelayRequest.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq relay.RelayRequest := {
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::RelayRequest}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 284:33-284:35
+    Visibility: public -/
+def relay.RelayRequest.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : relay.RelayRequest) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::RelayRequest}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 284:33-284:35 -/
+@[reducible]
+def relay.RelayRequest.Insts.CoreCmpEq : core.cmp.Eq relay.RelayRequest := {
+  partialEqInst := relay.RelayRequest.Insts.CoreCmpPartialEqRelayRequest
+  assert_fields_are_eq :=
+    relay.RelayRequest.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
 /-- [up_subscription_core::relay::{impl core::clone::Clone for up_subscription_core::relay::RelayError}::clone]:
@@ -1723,19 +2062,89 @@ def relay.RelayError.Insts.CoreCmpEq : core.cmp.Eq relay.RelayError := {
   assert_fields_are_eq := relay.RelayError.Insts.CoreCmpEq.assert_fields_are_eq
 }
 
+/-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::SubscriptionRelay> for up_subscription_core::relay::SubscriptionRelay}::eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 440:9-440:18
+    Visibility: public -/
+def relay.SubscriptionRelay.Insts.CoreCmpPartialEqSubscriptionRelay.eq
+  (self : relay.SubscriptionRelay) (other : relay.SubscriptionRelay) :
+  Result Bool
+  := do
+  if self.local_instance = other.local_instance
+  then
+    if self.remote_instance = other.remote_instance
+    then
+      if self.request_ttl_ms = other.request_ttl_ms
+      then
+        let b ←
+          relay.RelayVersion.Insts.CoreCmpPartialEqRelayVersion.eq
+            self.relay_version other.relay_version
+        if b
+        then
+          let b1 ←
+            relay.RelayKind.Insts.CoreCmpPartialEqRelayKind.eq self.command
+              other.command
+          if b1
+          then
+            let b2 ←
+              relay.TopicAddress.Insts.CoreCmpPartialEqTopicAddress.eq
+                self.topic other.topic
+            if b2
+            then
+              expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.eq
+                self.payload_window other.payload_window
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::SubscriptionRelay> for up_subscription_core::relay::SubscriptionRelay}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 440:9-440:18 -/
+@[reducible]
+def relay.SubscriptionRelay.Insts.CoreCmpPartialEqSubscriptionRelay :
+  core.cmp.PartialEq relay.SubscriptionRelay relay.SubscriptionRelay := {
+  eq := relay.SubscriptionRelay.Insts.CoreCmpPartialEqSubscriptionRelay.eq
+}
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::SubscriptionRelay}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 440:9-440:18 -/
+@[reducible]
+def relay.SubscriptionRelay.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq relay.SubscriptionRelay := {
+}
+
+/-- [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::SubscriptionRelay}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 440:20-440:22
+    Visibility: public -/
+def relay.SubscriptionRelay.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : relay.SubscriptionRelay) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::SubscriptionRelay}]
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 440:20-440:22 -/
+@[reducible]
+def relay.SubscriptionRelay.Insts.CoreCmpEq : core.cmp.Eq
+  relay.SubscriptionRelay := {
+  partialEqInst :=
+    relay.SubscriptionRelay.Insts.CoreCmpPartialEqSubscriptionRelay
+  assert_fields_are_eq :=
+    relay.SubscriptionRelay.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::relay::is_concrete_instance]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 451:0-453:1 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 452:0-454:1 -/
 def relay.is_concrete_instance (instance_id : Std.U16) : Result Bool := do
   ok ((instance_id != 0#u16) && (instance_id != 65535#u16))
 
 /-- [up_subscription_core::relay::is_valid_ttl]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 665:0-667:1
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 670:0-672:1
     Visibility: public -/
 def relay.is_valid_ttl (ttl_ms : Std.U64) : Result Bool := do
   ok ((ttl_ms > 0#u64) && (ttl_ms <= relay.MAX_RELAY_TTL_MS))
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::try_build]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 462:4-508:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 463:4-513:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.try_build
   (request : relay.RelayRequest) :
@@ -1810,7 +2219,7 @@ def relay.SubscriptionRelay.impl.try_build
   else ok (core.result.Result.Err relay.RelayError.SourceAuthority)
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::build]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 512:4-517:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 517:4-522:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.build
   (request : relay.RelayRequest) :
@@ -1822,77 +2231,77 @@ def relay.SubscriptionRelay.impl.build
   | core.result.Result.Err _ => ok none
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::version]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 520:4-522:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 525:4-527:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.version
   (self : relay.SubscriptionRelay) : Result relay.RelayVersion := do
   ok self.relay_version
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::kind]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 525:4-527:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 530:4-532:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.kind
   (self : relay.SubscriptionRelay) : Result relay.RelayKind := do
   ok self.command
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::source_instance]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 531:4-533:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 536:4-538:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.source_instance
   (self : relay.SubscriptionRelay) : Result Std.U16 := do
   ok self.local_instance
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::sink_instance]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 537:4-539:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 542:4-544:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.sink_instance
   (self : relay.SubscriptionRelay) : Result Std.U16 := do
   ok self.remote_instance
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::topic]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 543:4-545:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 548:4-550:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.topic
   (self : relay.SubscriptionRelay) : Result relay.TopicAddress := do
   ok self.topic
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::major_version]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 549:4-551:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 554:4-556:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.major_version
   (self : relay.SubscriptionRelay) : Result Std.U8 := do
   relay.RelayVersion.impl.major self.relay_version
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::sink_resource]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 555:4-557:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 560:4-562:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.sink_resource
   (self : relay.SubscriptionRelay) : Result Std.U16 := do
   relay.RelayKind.impl.method_resource self.command
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::ttl_ms]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 561:4-563:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 566:4-568:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.ttl_ms
   (self : relay.SubscriptionRelay) : Result Std.U32 := do
   ok self.request_ttl_ms
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::SubscriptionRelay}::window]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 567:4-569:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 572:4-574:5
     Visibility: public -/
 def relay.SubscriptionRelay.impl.window
   (self : relay.SubscriptionRelay) : Result expiry.ExpiryWindow := do
   ok self.payload_window
 
 /-- [up_subscription_core::relay::{impl core::clone::Clone for up_subscription_core::relay::StatusCodeError}::clone]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:15-574:20
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:15-579:20
     Visibility: public -/
 def relay.StatusCodeError.Insts.CoreCloneClone.clone
   (self : relay.StatusCodeError) : Result relay.StatusCodeError := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::relay::{impl core::clone::Clone for up_subscription_core::relay::StatusCodeError}]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:15-574:20 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:15-579:20 -/
 @[reducible]
 def relay.StatusCodeError.Insts.CoreCloneClone : core.clone.Clone
   relay.StatusCodeError := {
@@ -1900,7 +2309,7 @@ def relay.StatusCodeError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_subscription_core::relay::{impl core::marker::Copy for up_subscription_core::relay::StatusCodeError}]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:9-574:13 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:9-579:13 -/
 @[reducible]
 def relay.StatusCodeError.Insts.CoreMarkerCopy : core.marker.Copy
   relay.StatusCodeError := {
@@ -1908,7 +2317,7 @@ def relay.StatusCodeError.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::StatusCodeError> for up_subscription_core::relay::StatusCodeError}::eq]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:22-574:31
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:22-579:31
     Visibility: public -/
 def relay.StatusCodeError.Insts.CoreCmpPartialEqStatusCodeError.eq
   (self : relay.StatusCodeError) (other : relay.StatusCodeError) :
@@ -1919,7 +2328,7 @@ def relay.StatusCodeError.Insts.CoreCmpPartialEqStatusCodeError.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::PartialEq<up_subscription_core::relay::StatusCodeError> for up_subscription_core::relay::StatusCodeError}]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:22-574:31 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:22-579:31 -/
 @[reducible]
 def relay.StatusCodeError.Insts.CoreCmpPartialEqStatusCodeError :
   core.cmp.PartialEq relay.StatusCodeError relay.StatusCodeError := {
@@ -1927,14 +2336,14 @@ def relay.StatusCodeError.Insts.CoreCmpPartialEqStatusCodeError :
 }
 
 /-- Trait implementation: [up_subscription_core::relay::{impl core::marker::StructuralPartialEq for up_subscription_core::relay::StatusCodeError}]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:22-574:31 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:22-579:31 -/
 @[reducible]
 def relay.StatusCodeError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq relay.StatusCodeError := {
 }
 
 /-- Trait implementation: [up_subscription_core::relay::{impl core::cmp::Eq for up_subscription_core::relay::StatusCodeError}]
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 574:33-574:35 -/
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 579:33-579:35 -/
 @[reducible]
 impl_def relay.StatusCodeError.Insts.CoreCmpEq : core.cmp.Eq
   relay.StatusCodeError := {
@@ -1944,7 +2353,7 @@ impl_def relay.StatusCodeError.Insts.CoreCmpEq : core.cmp.Eq
 }
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::TopicRelation}::code]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 600:4-610:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 605:4-615:5
     Visibility: public -/
 def relay.TopicRelation.impl.code
   (self : relay.TopicRelation) (version : relay.RelayVersion) :
@@ -1963,7 +2372,7 @@ def relay.TopicRelation.impl.code
     | relay.TopicRelation.Active => ok 3#u8
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::TopicRelation}::from_code]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 617:4-630:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 622:4-635:5
     Visibility: public -/
 def relay.TopicRelation.impl.from_code
   (version : relay.RelayVersion) (code : Option Std.U64) :
@@ -1990,7 +2399,7 @@ def relay.TopicRelation.impl.from_code
       | _ => ok none
 
 /-- [up_subscription_core::relay::{up_subscription_core::relay::TopicRelation}::try_from_code]:
-    Source: 'crates/up-subscription-core/src/relay.rs', lines 649:4-660:5
+    Source: 'crates/up-subscription-core/src/relay.rs', lines 654:4-665:5
     Visibility: public -/
 def relay.TopicRelation.impl.try_from_code
   (version : relay.RelayVersion) (code : Option Std.U64) :
@@ -2089,64 +2498,174 @@ def state.AttemptTiming.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := state.AttemptTiming.Insts.CoreCloneClone
 }
 
+/-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::AttemptTiming> for up_subscription_core::state::AttemptTiming}::eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 34:22-34:31
+    Visibility: public -/
+def state.AttemptTiming.Insts.CoreCmpPartialEqAttemptTiming.eq
+  (self : state.AttemptTiming) (other : state.AttemptTiming) :
+  Result Bool
+  := do
+  if self.timeout_ms = other.timeout_ms
+  then ok (self.rpc_deadline_ms = other.rpc_deadline_ms)
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::AttemptTiming> for up_subscription_core::state::AttemptTiming}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 34:22-34:31 -/
+@[reducible]
+def state.AttemptTiming.Insts.CoreCmpPartialEqAttemptTiming :
+  core.cmp.PartialEq state.AttemptTiming state.AttemptTiming := {
+  eq := state.AttemptTiming.Insts.CoreCmpPartialEqAttemptTiming.eq
+}
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::AttemptTiming}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 34:22-34:31 -/
+@[reducible]
+def state.AttemptTiming.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq state.AttemptTiming := {
+}
+
+/-- [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::AttemptTiming}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 34:33-34:35
+    Visibility: public -/
+def state.AttemptTiming.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : state.AttemptTiming) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::AttemptTiming}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 34:33-34:35 -/
+@[reducible]
+def state.AttemptTiming.Insts.CoreCmpEq : core.cmp.Eq state.AttemptTiming := {
+  partialEqInst := state.AttemptTiming.Insts.CoreCmpPartialEqAttemptTiming
+  assert_fields_are_eq :=
+    state.AttemptTiming.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::RemoteAttempt> for up_subscription_core::state::RemoteAttempt}::eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 69:9-69:18
+    Visibility: public -/
+def state.RemoteAttempt.Insts.CoreCmpPartialEqRemoteAttempt.eq
+  (self : state.RemoteAttempt) (other : state.RemoteAttempt) :
+  Result Bool
+  := do
+  if self.wire_id = other.wire_id
+  then
+    if self.generation = other.generation
+    then
+      if self.retry_due_ms = other.retry_due_ms
+      then
+        if self.transport_sequence = other.transport_sequence
+        then
+          if self.request_deadline_ms = other.request_deadline_ms
+          then
+            let b ←
+              relay.RelayKind.Insts.CoreCmpPartialEqRelayKind.eq self.command
+                other.command
+            if b
+            then
+              let b1 ←
+                expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.eq
+                  self.options other.options
+              if b1
+              then
+                state.AttemptPhase.Insts.CoreCmpPartialEqAttemptPhase.eq
+                  self.lifecycle other.lifecycle
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::RemoteAttempt> for up_subscription_core::state::RemoteAttempt}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 69:9-69:18 -/
+@[reducible]
+def state.RemoteAttempt.Insts.CoreCmpPartialEqRemoteAttempt :
+  core.cmp.PartialEq state.RemoteAttempt state.RemoteAttempt := {
+  eq := state.RemoteAttempt.Insts.CoreCmpPartialEqRemoteAttempt.eq
+}
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::RemoteAttempt}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 69:9-69:18 -/
+@[reducible]
+def state.RemoteAttempt.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq state.RemoteAttempt := {
+}
+
+/-- [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::RemoteAttempt}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 69:20-69:22
+    Visibility: public -/
+def state.RemoteAttempt.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : state.RemoteAttempt) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::RemoteAttempt}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 69:20-69:22 -/
+@[reducible]
+def state.RemoteAttempt.Insts.CoreCmpEq : core.cmp.Eq state.RemoteAttempt := {
+  partialEqInst := state.RemoteAttempt.Insts.CoreCmpPartialEqRemoteAttempt
+  assert_fields_are_eq :=
+    state.RemoteAttempt.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::attempt_id]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 84:4-86:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 85:4-87:5
     Visibility: public -/
 def state.RemoteAttempt.impl.attempt_id
   (self : state.RemoteAttempt) : Result Std.U64 := do
   ok self.wire_id
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::episode]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 90:4-92:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 91:4-93:5
     Visibility: public -/
 def state.RemoteAttempt.impl.episode
   (self : state.RemoteAttempt) : Result Std.U64 := do
   ok self.generation
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::kind]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 95:4-97:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 96:4-98:5
     Visibility: public -/
 def state.RemoteAttempt.impl.kind
   (self : state.RemoteAttempt) : Result relay.RelayKind := do
   ok self.command
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::due_ms]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 101:4-103:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 102:4-104:5
     Visibility: public -/
 def state.RemoteAttempt.impl.due_ms
   (self : state.RemoteAttempt) : Result Std.U64 := do
   ok self.retry_due_ms
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::window]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 106:4-108:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 107:4-109:5
     Visibility: public -/
 def state.RemoteAttempt.impl.window
   (self : state.RemoteAttempt) : Result expiry.ExpiryWindow := do
   ok self.options
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::phase]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 111:4-113:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 112:4-114:5
     Visibility: public -/
 def state.RemoteAttempt.impl.phase
   (self : state.RemoteAttempt) : Result state.AttemptPhase := do
   ok self.lifecycle
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::sequence]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 117:4-119:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 118:4-120:5
     Visibility: public -/
 def state.RemoteAttempt.impl.sequence
   (self : state.RemoteAttempt) : Result Std.U64 := do
   ok self.transport_sequence
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::rpc_due_ms]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 123:4-125:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 124:4-126:5
     Visibility: public -/
 def state.RemoteAttempt.impl.rpc_due_ms
   (self : state.RemoteAttempt) : Result Std.U64 := do
   ok self.request_deadline_ms
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::time_out]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 128:4-137:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 129:4-138:5
     Visibility: public -/
 def state.RemoteAttempt.impl.time_out
   (self : state.RemoteAttempt) (version : relay.RelayVersion)
@@ -2171,7 +2690,7 @@ def state.RemoteAttempt.impl.time_out
   else ok { self with lifecycle := ap }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::queue]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 140:4-144:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 141:4-145:5
     Visibility: public -/
 def state.RemoteAttempt.impl.queue
   (self : state.RemoteAttempt) (target_id : Std.U64) :
@@ -2189,7 +2708,7 @@ def state.RemoteAttempt.impl.queue
   else ok { self with lifecycle := ap }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::supersede]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 148:4-154:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 149:4-155:5
     Visibility: public -/
 def state.RemoteAttempt.impl.supersede
   (self : state.RemoteAttempt) : Result state.RemoteAttempt := do
@@ -2210,7 +2729,7 @@ def state.RemoteAttempt.impl.supersede
   else ok { self with command := rk, lifecycle := ap }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::RemoteAttempt}::has_ended]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 156:4-158:5 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 157:4-159:5 -/
 def state.RemoteAttempt.impl.has_ended
   (self : state.RemoteAttempt) (now_ms : Std.U64) : Result Bool := do
   let b ←
@@ -2221,15 +2740,93 @@ def state.RemoteAttempt.impl.has_ended
     | state.AttemptPhase.Superseded => ok true
   ok (b && (now_ms > self.retry_due_ms))
 
+/-- [up_subscription_core::state::same_window]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 204:0-210:1 -/
+def state.same_window
+  (first : Option expiry.ExpiryWindow) (second : Option expiry.ExpiryWindow) :
+  Result Bool
+  := do
+  match first with
+  | none => match second with
+            | none => ok true
+            | some _ => ok false
+  | some a =>
+    match second with
+    | none => ok false
+    | some b => expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.eq a b
+
+/-- [up_subscription_core::state::same_attempt]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 212:0-218:1 -/
+def state.same_attempt
+  (first : Option state.RemoteAttempt) (second : Option state.RemoteAttempt) :
+  Result Bool
+  := do
+  match first with
+  | none => match second with
+            | none => ok true
+            | some _ => ok false
+  | some a =>
+    match second with
+    | none => ok false
+    | some b => state.RemoteAttempt.Insts.CoreCmpPartialEqRemoteAttempt.eq a b
+
+/-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StateParts<H>> for up_subscription_core::state::StateParts<H>}::eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 221:4-237:5
+    Visibility: public -/
+def state.StateParts.Insts.CoreCmpPartialEqStateParts.eq
+  {H : Std.Usize} (self : state.StateParts H) (other : state.StateParts H) :
+  Result Bool
+  := do
+  let b ←
+    holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq self.holders
+      other.holders
+  let b1 ←
+    relay.TopicRelation.Insts.CoreCmpPartialEqTopicRelation.eq
+      self.remote_status other.remote_status
+  let b2 ← state.same_window self.established other.established
+  let b3 ←
+    expiry.ExpiryWindow.Insts.CoreCmpPartialEqExpiryWindow.eq self.promised
+      other.promised
+  let b4 ← state.same_attempt self.current_start other.current_start
+  let b5 ← state.same_attempt self.active_stop other.active_stop
+  let b6 ←
+    expiry.StopDebt.Insts.CoreCmpPartialEqStopDebt.eq self.stop_debt
+      other.stop_debt
+  let b7 ← expiry.same_instant self.peer_sequence other.peer_sequence
+  ok (((((((((((((((self.now_ms = other.now_ms) && b) && b1) && b2) && b3) &&
+    (self.episode = other.episode)) && (self.next_attempt_id =
+    other.next_attempt_id)) && b4) && b5) && b6) && (self.next_stop_cmd =
+    other.next_stop_cmd)) && (self.failed = other.failed)) &&
+    (self.remote_pending = other.remote_pending)) && (self.sequence =
+    other.sequence)) && b7)
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StateParts<H>> for up_subscription_core::state::StateParts<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 220:0-238:1 -/
+@[reducible]
+def state.StateParts.Insts.CoreCmpPartialEqStateParts (H : Std.Usize) :
+  core.cmp.PartialEq (state.StateParts H) (state.StateParts H) := {
+  eq := state.StateParts.Insts.CoreCmpPartialEqStateParts.eq
+}
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::StateParts<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 240:0-240:44 -/
+@[reducible]
+impl_def state.StateParts.Insts.CoreCmpEq (H : Std.Usize) : core.cmp.Eq
+  (state.StateParts H) := {
+  partialEqInst := state.StateParts.Insts.CoreCmpPartialEqStateParts H
+  assert_fields_are_eq := core.cmp.Eq.assert_fields_are_eq.default
+    (state.StateParts.Insts.CoreCmpEq H)
+}
+
 /-- [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::StateRefusal}::clone]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:15-207:20
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:15-246:20
     Visibility: public -/
 def state.StateRefusal.Insts.CoreCloneClone.clone
   (self : state.StateRefusal) : Result state.StateRefusal := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::StateRefusal}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:15-207:20 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:15-246:20 -/
 @[reducible]
 def state.StateRefusal.Insts.CoreCloneClone : core.clone.Clone
   state.StateRefusal := {
@@ -2237,7 +2834,7 @@ def state.StateRefusal.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::Copy for up_subscription_core::state::StateRefusal}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:9-207:13 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:9-246:13 -/
 @[reducible]
 def state.StateRefusal.Insts.CoreMarkerCopy : core.marker.Copy
   state.StateRefusal := {
@@ -2245,7 +2842,7 @@ def state.StateRefusal.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StateRefusal> for up_subscription_core::state::StateRefusal}::eq]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:22-207:31
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:22-246:31
     Visibility: public -/
 def state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal.eq
   (self : state.StateRefusal) (other : state.StateRefusal) : Result Bool := do
@@ -2254,7 +2851,7 @@ def state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StateRefusal> for up_subscription_core::state::StateRefusal}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:22-207:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:22-246:31 -/
 @[reducible]
 def state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal : core.cmp.PartialEq
   state.StateRefusal state.StateRefusal := {
@@ -2262,14 +2859,14 @@ def state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::StateRefusal}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:22-207:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:22-246:31 -/
 @[reducible]
 def state.StateRefusal.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq state.StateRefusal := {
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::StateRefusal}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 207:33-207:35 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 246:33-246:35 -/
 @[reducible]
 impl_def state.StateRefusal.Insts.CoreCmpEq : core.cmp.Eq state.StateRefusal
   := {
@@ -2278,15 +2875,64 @@ impl_def state.StateRefusal.Insts.CoreCmpEq : core.cmp.Eq state.StateRefusal
     state.StateRefusal.Insts.CoreCmpEq
 }
 
+/-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StatePartsError<H>> for up_subscription_core::state::StatePartsError<H>}::eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 313:9-313:18
+    Visibility: public -/
+def state.StatePartsError.Insts.CoreCmpPartialEqStatePartsError.eq
+  {H : Std.Usize} (self : state.StatePartsError H)
+  (other : state.StatePartsError H) :
+  Result Bool
+  := do
+  let b ←
+    state.StateRefusal.Insts.CoreCmpPartialEqStateRefusal.eq self.refusal
+      other.refusal
+  if b
+  then
+    state.StateParts.Insts.CoreCmpPartialEqStateParts.eq self.parts other.parts
+  else ok false
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::StatePartsError<H>> for up_subscription_core::state::StatePartsError<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 313:9-313:18 -/
+@[reducible]
+def state.StatePartsError.Insts.CoreCmpPartialEqStatePartsError (H : Std.Usize)
+  : core.cmp.PartialEq (state.StatePartsError H) (state.StatePartsError H) := {
+  eq := state.StatePartsError.Insts.CoreCmpPartialEqStatePartsError.eq
+}
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::StatePartsError<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 313:9-313:18 -/
+@[reducible]
+def state.StatePartsError.Insts.CoreMarkerStructuralPartialEq (H : Std.Usize) :
+  core.marker.StructuralPartialEq (state.StatePartsError H) := {
+}
+
+/-- [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::StatePartsError<H>}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 313:20-313:22
+    Visibility: public -/
+def state.StatePartsError.Insts.CoreCmpEq.assert_fields_are_eq
+  {H : Std.Usize} (self : state.StatePartsError H) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::StatePartsError<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 313:20-313:22 -/
+@[reducible]
+def state.StatePartsError.Insts.CoreCmpEq (H : Std.Usize) : core.cmp.Eq
+  (state.StatePartsError H) := {
+  partialEqInst := state.StatePartsError.Insts.CoreCmpPartialEqStatePartsError
+    H
+  assert_fields_are_eq :=
+    state.StatePartsError.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::ResetCaller}::clone]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:15-300:20
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:15-340:20
     Visibility: public -/
 def state.ResetCaller.Insts.CoreCloneClone.clone
   (self : state.ResetCaller) : Result state.ResetCaller := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::ResetCaller}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:15-300:20 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:15-340:20 -/
 @[reducible]
 def state.ResetCaller.Insts.CoreCloneClone : core.clone.Clone state.ResetCaller
   := {
@@ -2294,7 +2940,7 @@ def state.ResetCaller.Insts.CoreCloneClone : core.clone.Clone state.ResetCaller
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::Copy for up_subscription_core::state::ResetCaller}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:9-300:13 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:9-340:13 -/
 @[reducible]
 def state.ResetCaller.Insts.CoreMarkerCopy : core.marker.Copy state.ResetCaller
   := {
@@ -2302,7 +2948,7 @@ def state.ResetCaller.Insts.CoreMarkerCopy : core.marker.Copy state.ResetCaller
 }
 
 /-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::ResetCaller> for up_subscription_core::state::ResetCaller}::eq]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:22-300:31
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:22-340:31
     Visibility: public -/
 def state.ResetCaller.Insts.CoreCmpPartialEqResetCaller.eq
   (self : state.ResetCaller) (other : state.ResetCaller) : Result Bool := do
@@ -2311,7 +2957,7 @@ def state.ResetCaller.Insts.CoreCmpPartialEqResetCaller.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::ResetCaller> for up_subscription_core::state::ResetCaller}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:22-300:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:22-340:31 -/
 @[reducible]
 def state.ResetCaller.Insts.CoreCmpPartialEqResetCaller : core.cmp.PartialEq
   state.ResetCaller state.ResetCaller := {
@@ -2319,14 +2965,14 @@ def state.ResetCaller.Insts.CoreCmpPartialEqResetCaller : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::ResetCaller}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:22-300:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:22-340:31 -/
 @[reducible]
 def state.ResetCaller.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq state.ResetCaller := {
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::ResetCaller}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 300:33-300:35 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 340:33-340:35 -/
 @[reducible]
 impl_def state.ResetCaller.Insts.CoreCmpEq : core.cmp.Eq state.ResetCaller := {
   partialEqInst := state.ResetCaller.Insts.CoreCmpPartialEqResetCaller
@@ -2335,7 +2981,7 @@ impl_def state.ResetCaller.Insts.CoreCmpEq : core.cmp.Eq state.ResetCaller := {
 }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::ResetCaller}::from_caller_type]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 311:4-317:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 351:4-357:5
     Visibility: public -/
 def state.ResetCaller.impl.from_caller_type
   (caller_type : Std.U16) : Result state.ResetCaller := do
@@ -2344,14 +2990,14 @@ def state.ResetCaller.impl.from_caller_type
   else ok state.ResetCaller.Other
 
 /-- [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::ResetError}::clone]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:15-322:20
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:15-362:20
     Visibility: public -/
 def state.ResetError.Insts.CoreCloneClone.clone
   (self : state.ResetError) : Result state.ResetError := do
   ok self
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::clone::Clone for up_subscription_core::state::ResetError}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:15-322:20 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:15-362:20 -/
 @[reducible]
 def state.ResetError.Insts.CoreCloneClone : core.clone.Clone state.ResetError
   := {
@@ -2359,7 +3005,7 @@ def state.ResetError.Insts.CoreCloneClone : core.clone.Clone state.ResetError
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::Copy for up_subscription_core::state::ResetError}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:9-322:13 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:9-362:13 -/
 @[reducible]
 def state.ResetError.Insts.CoreMarkerCopy : core.marker.Copy state.ResetError
   := {
@@ -2367,7 +3013,7 @@ def state.ResetError.Insts.CoreMarkerCopy : core.marker.Copy state.ResetError
 }
 
 /-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::ResetError> for up_subscription_core::state::ResetError}::eq]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:22-322:31
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:22-362:31
     Visibility: public -/
 def state.ResetError.Insts.CoreCmpPartialEqResetError.eq
   (self : state.ResetError) (other : state.ResetError) : Result Bool := do
@@ -2376,7 +3022,7 @@ def state.ResetError.Insts.CoreCmpPartialEqResetError.eq
   ok (self1 = other1)
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::ResetError> for up_subscription_core::state::ResetError}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:22-322:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:22-362:31 -/
 @[reducible]
 def state.ResetError.Insts.CoreCmpPartialEqResetError : core.cmp.PartialEq
   state.ResetError state.ResetError := {
@@ -2384,14 +3030,14 @@ def state.ResetError.Insts.CoreCmpPartialEqResetError : core.cmp.PartialEq
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::ResetError}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:22-322:31 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:22-362:31 -/
 @[reducible]
 def state.ResetError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq state.ResetError := {
 }
 
 /-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::ResetError}]
-    Source: 'crates/up-subscription-core/src/state.rs', lines 322:33-322:35 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 362:33-362:35 -/
 @[reducible]
 impl_def state.ResetError.Insts.CoreCmpEq : core.cmp.Eq state.ResetError := {
   partialEqInst := state.ResetError.Insts.CoreCmpPartialEqResetError
@@ -2399,8 +3045,52 @@ impl_def state.ResetError.Insts.CoreCmpEq : core.cmp.Eq state.ResetError := {
     state.ResetError.Insts.CoreCmpEq
 }
 
+/-- [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::SubscriptionState<H>> for up_subscription_core::state::SubscriptionState<H>}::eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 401:9-401:18
+    Visibility: public -/
+def state.SubscriptionState.Insts.CoreCmpPartialEqSubscriptionState.eq
+  {H : Std.Usize} (self : state.SubscriptionState H)
+  (other : state.SubscriptionState H) :
+  Result Bool
+  := do
+  state.StateParts.Insts.CoreCmpPartialEqStateParts.eq self.parts other.parts
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::PartialEq<up_subscription_core::state::SubscriptionState<H>> for up_subscription_core::state::SubscriptionState<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 401:9-401:18 -/
+@[reducible]
+def state.SubscriptionState.Insts.CoreCmpPartialEqSubscriptionState (H :
+  Std.Usize) : core.cmp.PartialEq (state.SubscriptionState H)
+  (state.SubscriptionState H) := {
+  eq := state.SubscriptionState.Insts.CoreCmpPartialEqSubscriptionState.eq
+}
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::marker::StructuralPartialEq for up_subscription_core::state::SubscriptionState<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 401:9-401:18 -/
+@[reducible]
+def state.SubscriptionState.Insts.CoreMarkerStructuralPartialEq (H : Std.Usize)
+  : core.marker.StructuralPartialEq (state.SubscriptionState H) := {
+}
+
+/-- [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::SubscriptionState<H>}::assert_fields_are_eq]:
+    Source: 'crates/up-subscription-core/src/state.rs', lines 401:20-401:22
+    Visibility: public -/
+def state.SubscriptionState.Insts.CoreCmpEq.assert_fields_are_eq
+  {H : Std.Usize} (self : state.SubscriptionState H) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [up_subscription_core::state::{impl core::cmp::Eq for up_subscription_core::state::SubscriptionState<H>}]
+    Source: 'crates/up-subscription-core/src/state.rs', lines 401:20-401:22 -/
+@[reducible]
+def state.SubscriptionState.Insts.CoreCmpEq (H : Std.Usize) : core.cmp.Eq
+  (state.SubscriptionState H) := {
+  partialEqInst :=
+    state.SubscriptionState.Insts.CoreCmpPartialEqSubscriptionState H
+  assert_fields_are_eq :=
+    state.SubscriptionState.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
 /-- [up_subscription_core::state::age_slot]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 366:0-371:1 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 407:0-412:1 -/
 def state.age_slot
   (slot : Option state.RemoteAttempt) (now_ms : Std.U64) :
   Result ((Option state.RemoteAttempt) × Bool)
@@ -2414,7 +3104,7 @@ def state.age_slot
     else ok (slot, false)
 
 /-- [up_subscription_core::state::time_out_slot]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 373:0-386:1 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 414:0-427:1 -/
 def state.time_out_slot
   (slot : Option state.RemoteAttempt) (version : relay.RelayVersion)
   (now_ms : Std.U64) (id : Std.U64) :
@@ -2427,7 +3117,7 @@ def state.time_out_slot
     ok (some a1)
 
 /-- [up_subscription_core::state::queue_slot]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 388:0-396:1 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 429:0-437:1 -/
 def state.queue_slot
   (slot : Option state.RemoteAttempt) (id : Std.U64) :
   Result (Option state.RemoteAttempt)
@@ -2438,7 +3128,7 @@ def state.queue_slot
               ok (some a1)
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::new]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 400:4-420:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 441:4-461:5
     Visibility: public -/
 def state.SubscriptionState.impl.new
   (H : Std.Usize) (now_ms : Std.U64) : Result (state.SubscriptionState H) := do
@@ -2468,7 +3158,7 @@ def state.SubscriptionState.impl.new
     }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::validate_parts]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 428:4-475:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 469:4-516:5
     Visibility: public -/
 def state.SubscriptionState.impl.validate_parts
   {H : Std.Usize} (parts : state.StateParts H) :
@@ -2784,7 +3474,7 @@ def state.SubscriptionState.impl.validate_parts
                           else ok (core.result.Result.Ok ())
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::from_parts]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 486:4-491:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 527:4-532:5
     Visibility: public -/
 def state.SubscriptionState.impl.from_parts
   {H : Std.Usize} (parts : state.StateParts H) :
@@ -2798,7 +3488,7 @@ def state.SubscriptionState.impl.from_parts
     ok (core.result.Result.Err { refusal, parts })
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::into_parts]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 494:4-496:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 535:4-537:5
     Visibility: public -/
 def state.SubscriptionState.impl.into_parts
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2807,14 +3497,14 @@ def state.SubscriptionState.impl.into_parts
   ok self.parts
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::now_ms]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 500:4-502:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 541:4-543:5
     Visibility: public -/
 def state.SubscriptionState.impl.now_ms
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Std.U64 := do
   ok self.parts.now_ms
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::holders]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 506:4-508:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 547:4-549:5
     Visibility: public -/
 def state.SubscriptionState.impl.holders
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2823,7 +3513,7 @@ def state.SubscriptionState.impl.holders
   ok self.parts.holders
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::remote_status]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 511:4-513:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 552:4-554:5
     Visibility: public -/
 def state.SubscriptionState.impl.remote_status
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2832,7 +3522,7 @@ def state.SubscriptionState.impl.remote_status
   ok self.parts.remote_status
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::established]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 517:4-519:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 558:4-560:5
     Visibility: public -/
 def state.SubscriptionState.impl.established
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2841,7 +3531,7 @@ def state.SubscriptionState.impl.established
   ok self.parts.established
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::promised]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 522:4-524:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 563:4-565:5
     Visibility: public -/
 def state.SubscriptionState.impl.promised
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2850,21 +3540,21 @@ def state.SubscriptionState.impl.promised
   ok self.parts.promised
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::episode]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 528:4-530:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 569:4-571:5
     Visibility: public -/
 def state.SubscriptionState.impl.episode
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Std.U64 := do
   ok self.parts.episode
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::next_attempt_id]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 534:4-536:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 575:4-577:5
     Visibility: public -/
 def state.SubscriptionState.impl.next_attempt_id
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Std.U64 := do
   ok self.parts.next_attempt_id
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::current_start]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 540:4-545:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 581:4-586:5
     Visibility: public -/
 def state.SubscriptionState.impl.current_start
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2875,7 +3565,7 @@ def state.SubscriptionState.impl.current_start
   | some _ => ok self.parts.current_start
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::active_stop]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 549:4-554:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 590:4-595:5
     Visibility: public -/
 def state.SubscriptionState.impl.active_stop
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2886,7 +3576,7 @@ def state.SubscriptionState.impl.active_stop
   | some _ => ok self.parts.active_stop
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::stop_debt]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 557:4-559:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 598:4-600:5
     Visibility: public -/
 def state.SubscriptionState.impl.stop_debt
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2895,35 +3585,35 @@ def state.SubscriptionState.impl.stop_debt
   ok self.parts.stop_debt
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::next_stop_cmd]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 563:4-565:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 604:4-606:5
     Visibility: public -/
 def state.SubscriptionState.impl.next_stop_cmd
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Std.U64 := do
   ok self.parts.next_stop_cmd
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::failed]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 569:4-571:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 610:4-612:5
     Visibility: public -/
 def state.SubscriptionState.impl.failed
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Bool := do
   ok self.parts.failed
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::remote_pending]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 575:4-577:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 616:4-618:5
     Visibility: public -/
 def state.SubscriptionState.impl.remote_pending
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Bool := do
   ok self.parts.remote_pending
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::sequence]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 581:4-583:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 622:4-624:5
     Visibility: public -/
 def state.SubscriptionState.impl.sequence
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Std.U64 := do
   ok self.parts.sequence
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::peer_sequence]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 587:4-589:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 628:4-630:5
     Visibility: public -/
 def state.SubscriptionState.impl.peer_sequence
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2932,7 +3622,7 @@ def state.SubscriptionState.impl.peer_sequence
   ok self.parts.peer_sequence
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::is_live_start]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 591:4-598:5 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 632:4-639:5 -/
 def state.SubscriptionState.impl.is_live_start
   {H : Std.Usize} (self : state.SubscriptionState H) (a : state.RemoteAttempt)
   :
@@ -2953,7 +3643,7 @@ def state.SubscriptionState.impl.is_live_start
     self.parts.episode))
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::live_start_window]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 600:4-611:5 -/
+    Source: 'crates/up-subscription-core/src/state.rs', lines 641:4-652:5 -/
 def state.SubscriptionState.impl.live_start_window
   {H : Std.Usize} (self : state.SubscriptionState H) :
   Result (Option expiry.ExpiryWindow)
@@ -2967,7 +3657,7 @@ def state.SubscriptionState.impl.live_start_window
     else ok none
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::live_start]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 615:4-620:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 656:4-661:5
     Visibility: public -/
 def state.SubscriptionState.impl.live_start
   {H : Std.Usize} (self : state.SubscriptionState H) :
@@ -2982,7 +3672,7 @@ def state.SubscriptionState.impl.live_start
     else ok none
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::has_stop_debt]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 624:4-627:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 665:4-668:5
     Visibility: public -/
 def state.SubscriptionState.impl.has_stop_debt
   {H : Std.Usize} (self : state.SubscriptionState H) : Result Bool := do
@@ -2991,7 +3681,7 @@ def state.SubscriptionState.impl.has_stop_debt
     (self.parts.stop_debt.pending_stop_count > 0#u32)) || b)
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::needs_remote_start]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 632:4-639:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 673:4-680:5
     Visibility: public -/
 def state.SubscriptionState.impl.needs_remote_start
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3026,7 +3716,7 @@ def state.SubscriptionState.impl.needs_remote_start
   ok ((policy.remote && b) && (b1 || (¬ covered)))
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::is_attempt_required]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 643:4-653:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 684:4-694:5
     Visibility: public -/
 def state.SubscriptionState.impl.is_attempt_required
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3046,7 +3736,7 @@ def state.SubscriptionState.impl.is_attempt_required
   | relay.RelayKind.Unsubscribe => ok (¬ b)
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::plan_attempt]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 690:4-713:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 731:4-754:5
     Visibility: public -/
 def state.SubscriptionState.impl.plan_attempt
   {H : Std.Usize} (self : state.SubscriptionState H) (kind : relay.RelayKind)
@@ -3074,7 +3764,7 @@ def state.SubscriptionState.impl.plan_attempt
         })
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::is_expiry_stop_due]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 724:4-733:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 765:4-774:5
     Visibility: public -/
 def state.SubscriptionState.impl.is_expiry_stop_due
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3106,7 +3796,7 @@ def state.SubscriptionState.impl.is_expiry_stop_due
     stop_open))
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::age]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 773:4-801:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 814:4-842:5
     Visibility: public -/
 def state.SubscriptionState.impl.age
   {H : Std.Usize} (self : state.SubscriptionState H) (target_now_ms : Std.U64)
@@ -3196,7 +3886,7 @@ def state.SubscriptionState.impl.age
       }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::apply_fanout]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 804:4-814:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 845:4-855:5
     Visibility: public -/
 def state.SubscriptionState.impl.apply_fanout
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3258,7 +3948,7 @@ def state.SubscriptionState.impl.apply_fanout
       }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::fire_timer]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 817:4-823:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 858:4-864:5
     Visibility: public -/
 def state.SubscriptionState.impl.fire_timer
   {H : Std.Usize} (self : state.SubscriptionState H)
@@ -3272,7 +3962,7 @@ def state.SubscriptionState.impl.fire_timer
   ok { parts := { self.parts with current_start := o1, active_stop := o3 } }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::queue_retry]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 826:4-829:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 867:4-870:5
     Visibility: public -/
 def state.SubscriptionState.impl.queue_retry
   {H : Std.Usize} (self : state.SubscriptionState H) (attempt_id : Std.U64) :
@@ -3285,7 +3975,7 @@ def state.SubscriptionState.impl.queue_retry
   ok { parts := { self.parts with current_start := o1, active_stop := o3 } }
 
 /-- [up_subscription_core::state::{up_subscription_core::state::SubscriptionState<H>}::reset]:
-    Source: 'crates/up-subscription-core/src/state.rs', lines 837:4-855:5
+    Source: 'crates/up-subscription-core/src/state.rs', lines 878:4-896:5
     Visibility: public -/
 def state.SubscriptionState.impl.reset
   {H : Std.Usize} (self : state.SubscriptionState H)

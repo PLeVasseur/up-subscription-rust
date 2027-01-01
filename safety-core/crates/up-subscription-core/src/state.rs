@@ -7,7 +7,7 @@
 //! its phase moves; the state's Subscribe and Unsubscribe slots accept only matching
 //! kinds.
 
-use crate::expiry::{ExpiryWindow, StopDebt};
+use crate::expiry::{same_instant, ExpiryWindow, StopDebt};
 use crate::holders::HolderTable;
 use crate::relay::{RelayKind, RelayVersion, TopicPolicy, TopicRelation};
 
@@ -31,8 +31,8 @@ pub enum AttemptPhase {
 
 /// Service retry and RPC deadline durations (spec `Policy.timeout`, `Policy.rpcDeadline`).
 #[must_use]
-#[derive(Copy, Clone)]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct AttemptTiming {
     /// Service retry decision delay in milliseconds.
     pub timeout_ms: u64,
@@ -66,7 +66,8 @@ pub struct AttemptTiming {
 /// fn extend(attempt: &mut RemoteAttempt) { attempt.request_deadline_ms = u64::MAX; }
 /// ```
 #[must_use]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct RemoteAttempt {
     wire_id: u64,
     generation: u64,
@@ -166,7 +167,7 @@ impl RemoteAttempt {
 /// distinct and below `sequence`. A recorded `peer_sequence` must also be below
 /// `sequence`. The owner advances both counters before installing a plan.
 #[must_use]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct StateParts<const H: usize> {
     /// Monotonic clock reading in milliseconds.
     pub now_ms: u64,
@@ -199,6 +200,44 @@ pub struct StateParts<const H: usize> {
     /// Latest command sequence applied by an ordered peer, spanning resets.
     pub peer_sequence: Option<u64>,
 }
+
+fn same_window(first: Option<ExpiryWindow>, second: Option<ExpiryWindow>) -> bool {
+    match (first, second) {
+        (Some(a), Some(b)) => a == b,
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+fn same_attempt(first: &Option<RemoteAttempt>, second: &Option<RemoteAttempt>) -> bool {
+    match (first, second) {
+        (Some(a), Some(b)) => a == b,
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+impl<const H: usize> PartialEq for StateParts<H> {
+    fn eq(&self, other: &Self) -> bool {
+        (self.now_ms == other.now_ms)
+            & (self.holders == other.holders)
+            & (self.remote_status == other.remote_status)
+            & same_window(self.established, other.established)
+            & (self.promised == other.promised)
+            & (self.episode == other.episode)
+            & (self.next_attempt_id == other.next_attempt_id)
+            & same_attempt(&self.current_start, &other.current_start)
+            & same_attempt(&self.active_stop, &other.active_stop)
+            & (self.stop_debt == other.stop_debt)
+            & (self.next_stop_cmd == other.next_stop_cmd)
+            & (self.failed == other.failed)
+            & (self.remote_pending == other.remote_pending)
+            & (self.sequence == other.sequence)
+            & same_instant(self.peer_sequence, other.peer_sequence)
+    }
+}
+
+impl<const H: usize> Eq for StateParts<H> {}
 
 /// Why [`SubscriptionState::validate_parts`] and [`SubscriptionState::from_parts`]
 /// refused a [`StateParts`]. The first broken invariant is reported, in the order listed
@@ -271,7 +310,8 @@ impl core::error::Error for StateRefusal {}
 /// conversion to [`StateRefusal`], because it would drop those rows silently. A caller
 /// that has no use for the parts says so with `map_err(|error| error.refusal)`.
 #[must_use]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct StatePartsError<const H: usize> {
     /// Why the parts were refused.
     pub refusal: StateRefusal,
@@ -358,7 +398,8 @@ impl core::error::Error for ResetError {}
 /// fn peek(state: &SubscriptionState<4>) -> bool { state.parts.current_start.is_some() }
 /// ```
 #[must_use]
-#[cfg_attr(not(charon), derive(Debug, PartialEq, Eq))]
+#[derive(PartialEq, Eq)]
+#[cfg_attr(not(charon), derive(Debug))]
 pub struct SubscriptionState<const H: usize> {
     parts: StateParts<H>,
 }

@@ -532,4 +532,109 @@ theorem SubscriptionState_queue_retry_w : type_of% (SubscriptionState_queue_retr
 theorem SubscriptionState_reset_w : type_of% (SubscriptionState_reset_spec p0 key r1 s1 r1_refines 0#u16) :=
   SubscriptionState_reset_spec p0 key r1 s1 r1_refines 0#u16
 
+/-! ## Equality and `Clone` witnesses -/
+
+/-- A capacity-2 table holding the same row `h1` as `t1` in slot 1 (gap in slot 0). -/
+def t1Gap : holders.HolderTable 2#usize :=
+  { slots := Array.make 2#usize [{ holder := none }, { holder := some h1 }] }
+
+def partsErr1 : state.StatePartsError 2#usize :=
+  { refusal := .StartSlotEpisode, parts := p1CrossEpisodeStart }
+
+theorem HolderTable_eq_gap_invariant :
+    holders.HolderTable.Insts.CoreCmpPartialEqHolderTable.eq t1 t1Gap = ok true := by
+  rw [HolderTable_eq]
+  rfl
+
+theorem same_instant_spec_w : type_of% (same_instant_spec (some 1#u64) none) :=
+  same_instant_spec (some 1#u64) none
+theorem same_period_spec_w : type_of% (same_period_spec (some 10#u32) (some 5#u32)) :=
+  same_period_spec (some 10#u32) (some 5#u32)
+theorem same_window_spec_w : type_of% (same_window_spec (some w1) (some w2)) :=
+  same_window_spec (some w1) (some w2)
+theorem same_attempt_spec_w : type_of% (same_attempt_spec (some a1) none) :=
+  same_attempt_spec (some a1) none
+theorem next_filled_spec_w : type_of% (next_filled_spec t1Gap.slots 0#usize (by decide)) :=
+  next_filled_spec t1Gap.slots 0#usize (by decide)
+theorem tableRows_absHolders_w : type_of% (tableRows_absHolders key (a := t1) (b := t1Gap) rfl) :=
+  tableRows_absHolders key (a := t1) (b := t1Gap) rfl
+
+theorem ExpiryWindow_clone_w : type_of% (ExpiryWindow_clone w1) := ExpiryWindow_clone w1
+theorem StopDebt_clone_w : type_of% (StopDebt_clone r1.parts.stop_debt) := StopDebt_clone r1.parts.stop_debt
+theorem SubscriberHolder_clone_w : type_of% (SubscriberHolder_clone h1) := SubscriberHolder_clone h1
+theorem TableFull_clone_w : type_of% (TableFull_clone ()) := TableFull_clone ()
+theorem HolderSlot_clone_w : type_of% (HolderSlot_clone { holder := some h1 }) := HolderSlot_clone { holder := some h1 }
+theorem SlotTest_clone_w : type_of% (SlotTest_clone .Peer) := SlotTest_clone .Peer
+theorem SlotEdit_clone_w : type_of% (SlotEdit_clone (.Drop 1#u64)) := SlotEdit_clone (.Drop 1#u64)
+theorem RelayVersion_clone_w : type_of% (RelayVersion_clone .V4) := RelayVersion_clone .V4
+theorem TopicRelation_clone_w : type_of% (TopicRelation_clone .Active) := TopicRelation_clone .Active
+theorem RelayKind_clone_w : type_of% (RelayKind_clone .Subscribe) := RelayKind_clone .Subscribe
+theorem AuthorityClass_clone_w : type_of% (AuthorityClass_clone .Named) := AuthorityClass_clone .Named
+theorem TopicAddress_clone_w : type_of% (TopicAddress_clone topic1) := TopicAddress_clone topic1
+theorem TopicCheckRequest_clone_w : type_of% (TopicCheckRequest_clone check1) := TopicCheckRequest_clone check1
+theorem TopicPolicy_clone_w : type_of% (TopicPolicy_clone tp0) := TopicPolicy_clone tp0
+theorem RelayRequest_clone_w : type_of% (RelayRequest_clone req1) := RelayRequest_clone req1
+theorem TopicError_clone_w : type_of% (TopicError_clone .ZeroInstance) := TopicError_clone .ZeroInstance
+theorem RelayError_clone_w : type_of% (RelayError_clone .ZeroTtl) := RelayError_clone .ZeroTtl
+theorem StatusCodeError_clone_w : type_of% (StatusCodeError_clone .Missing) := StatusCodeError_clone .Missing
+theorem AttemptPhase_clone_w : type_of% (AttemptPhase_clone .Live) := AttemptPhase_clone .Live
+theorem AttemptTiming_clone_w : type_of% (AttemptTiming_clone timing0) := AttemptTiming_clone timing0
+theorem StateRefusal_clone_w : type_of% (StateRefusal_clone .StartSlotKind) := StateRefusal_clone .StartSlotKind
+theorem ResetCaller_clone_w : type_of% (ResetCaller_clone .Service) := ResetCaller_clone .Service
+theorem ResetError_clone_w : type_of% (ResetError_clone .PermissionDenied) := ResetError_clone .PermissionDenied
+
+theorem RelayVersion_eq_w : type_of% (RelayVersion_eq .V3 .V4) := RelayVersion_eq .V3 .V4
+theorem TopicRelation_eq_w : type_of% (TopicRelation_eq .Off .Active) := TopicRelation_eq .Off .Active
+theorem RelayKind_eq_w : type_of% (RelayKind_eq .Subscribe .Unsubscribe) := RelayKind_eq .Subscribe .Unsubscribe
+theorem AuthorityClass_eq_w : type_of% (AuthorityClass_eq .Named .Local) := AuthorityClass_eq .Named .Local
+theorem TopicError_eq_w : type_of% (TopicError_eq .ZeroInstance .MethodResource) := TopicError_eq .ZeroInstance .MethodResource
+theorem RelayError_eq_w : type_of% (RelayError_eq .ZeroTtl (.Topic .ZeroInstance)) := RelayError_eq .ZeroTtl (.Topic .ZeroInstance)
+theorem StatusCodeError_eq_w : type_of% (StatusCodeError_eq .Missing .Unknown) := StatusCodeError_eq .Missing .Unknown
+theorem AttemptPhase_eq_w : type_of% (AttemptPhase_eq .Live .Queued) := AttemptPhase_eq .Live .Queued
+theorem StateRefusal_eq_w : type_of% (StateRefusal_eq .StartSlotKind .StopSlotKind) := StateRefusal_eq .StartSlotKind .StopSlotKind
+theorem ResetCaller_eq_w : type_of% (ResetCaller_eq .Service .Other) := ResetCaller_eq .Service .Other
+theorem ResetError_eq_w : type_of% (ResetError_eq .PermissionDenied .EpisodeExhausted) := ResetError_eq .PermissionDenied .EpisodeExhausted
+theorem TableFull_eq_w : type_of% (TableFull_eq () ()) := TableFull_eq () ()
+theorem ExpiryWindow_eq_w : type_of% (ExpiryWindow_eq w1 w2) := ExpiryWindow_eq w1 w2
+theorem StopDebt_eq_w : type_of% (StopDebt_eq r1.parts.stop_debt r1.parts.stop_debt) := StopDebt_eq r1.parts.stop_debt r1.parts.stop_debt
+theorem SubscriberHolder_eq_w : type_of% (SubscriberHolder_eq h1 h2) := SubscriberHolder_eq h1 h2
+theorem HolderTable_eq_w : type_of% (HolderTable_eq t1 t1Gap) := HolderTable_eq t1 t1Gap
+theorem TopicAddress_eq_w : type_of% (TopicAddress_eq topic9 topic10) := TopicAddress_eq topic9 topic10
+theorem TopicCheckRequest_eq_w : type_of% (TopicCheckRequest_eq check1 check1) := TopicCheckRequest_eq check1 check1
+theorem TopicPolicy_eq_w : type_of% (TopicPolicy_eq tp0 tp0) := TopicPolicy_eq tp0 tp0
+theorem RelayRequest_eq_w : type_of% (RelayRequest_eq req1 (reqFor topic9)) := RelayRequest_eq req1 (reqFor topic9)
+theorem SubscriptionRelay_eq_w : type_of% (SubscriptionRelay_eq (relayFor topic9) (relayFor topic10)) := SubscriptionRelay_eq (relayFor topic9) (relayFor topic10)
+theorem AttemptTiming_eq_w : type_of% (AttemptTiming_eq timing0 timing0) := AttemptTiming_eq timing0 timing0
+theorem RemoteAttempt_eq_w : type_of% (RemoteAttempt_eq a1 aStop0) := RemoteAttempt_eq a1 aStop0
+theorem StateParts_eq_w : type_of% (StateParts_eq r1.parts p1SameEpisodeStart) := StateParts_eq r1.parts p1SameEpisodeStart
+theorem StatePartsError_eq_w : type_of% (StatePartsError_eq partsErr1 partsErr1) := StatePartsError_eq partsErr1 partsErr1
+theorem SubscriptionState_eq_w : type_of% (SubscriptionState_eq r1 { parts := { r1.parts with holders := t1Gap } }) := SubscriptionState_eq r1 { parts := { r1.parts with holders := t1Gap } }
+
+theorem RelayVersion_ne_w : type_of% (RelayVersion_ne .V3 .V4) := RelayVersion_ne .V3 .V4
+theorem TopicRelation_ne_w : type_of% (TopicRelation_ne .Off .Active) := TopicRelation_ne .Off .Active
+theorem RelayKind_ne_w : type_of% (RelayKind_ne .Subscribe .Unsubscribe) := RelayKind_ne .Subscribe .Unsubscribe
+theorem AuthorityClass_ne_w : type_of% (AuthorityClass_ne .Named .Local) := AuthorityClass_ne .Named .Local
+theorem TopicError_ne_w : type_of% (TopicError_ne .ZeroInstance .MethodResource) := TopicError_ne .ZeroInstance .MethodResource
+theorem RelayError_ne_w : type_of% (RelayError_ne .ZeroTtl (.Topic .ZeroInstance)) := RelayError_ne .ZeroTtl (.Topic .ZeroInstance)
+theorem StatusCodeError_ne_w : type_of% (StatusCodeError_ne .Missing .Unknown) := StatusCodeError_ne .Missing .Unknown
+theorem AttemptPhase_ne_w : type_of% (AttemptPhase_ne .Live .Queued) := AttemptPhase_ne .Live .Queued
+theorem StateRefusal_ne_w : type_of% (StateRefusal_ne .StartSlotKind .StopSlotKind) := StateRefusal_ne .StartSlotKind .StopSlotKind
+theorem ResetCaller_ne_w : type_of% (ResetCaller_ne .Service .Other) := ResetCaller_ne .Service .Other
+theorem ResetError_ne_w : type_of% (ResetError_ne .PermissionDenied .EpisodeExhausted) := ResetError_ne .PermissionDenied .EpisodeExhausted
+theorem TableFull_ne_w : type_of% (TableFull_ne () ()) := TableFull_ne () ()
+theorem ExpiryWindow_ne_w : type_of% (ExpiryWindow_ne w1 w2) := ExpiryWindow_ne w1 w2
+theorem StopDebt_ne_w : type_of% (StopDebt_ne r1.parts.stop_debt r1.parts.stop_debt) := StopDebt_ne r1.parts.stop_debt r1.parts.stop_debt
+theorem SubscriberHolder_ne_w : type_of% (SubscriberHolder_ne h1 h2) := SubscriberHolder_ne h1 h2
+theorem HolderTable_ne_w : type_of% (HolderTable_ne t1 t1Gap) := HolderTable_ne t1 t1Gap
+theorem TopicAddress_ne_w : type_of% (TopicAddress_ne topic9 topic10) := TopicAddress_ne topic9 topic10
+theorem TopicCheckRequest_ne_w : type_of% (TopicCheckRequest_ne check1 check1) := TopicCheckRequest_ne check1 check1
+theorem TopicPolicy_ne_w : type_of% (TopicPolicy_ne tp0 tp0) := TopicPolicy_ne tp0 tp0
+theorem RelayRequest_ne_w : type_of% (RelayRequest_ne req1 (reqFor topic9)) := RelayRequest_ne req1 (reqFor topic9)
+theorem SubscriptionRelay_ne_w : type_of% (SubscriptionRelay_ne (relayFor topic9) (relayFor topic10)) := SubscriptionRelay_ne (relayFor topic9) (relayFor topic10)
+theorem AttemptTiming_ne_w : type_of% (AttemptTiming_ne timing0 timing0) := AttemptTiming_ne timing0 timing0
+theorem RemoteAttempt_ne_w : type_of% (RemoteAttempt_ne a1 aStop0) := RemoteAttempt_ne a1 aStop0
+theorem StateParts_ne_w : type_of% (StateParts_ne r1.parts p1SameEpisodeStart) := StateParts_ne r1.parts p1SameEpisodeStart
+theorem StatePartsError_ne_w : type_of% (StatePartsError_ne partsErr1 partsErr1) := StatePartsError_ne partsErr1 partsErr1
+theorem SubscriptionState_ne_w : type_of% (SubscriptionState_ne r1 { parts := { r1.parts with holders := t1Gap } }) := SubscriptionState_ne r1 { parts := { r1.parts with holders := t1Gap } }
+
 end UpSubscriptionCore.Witness

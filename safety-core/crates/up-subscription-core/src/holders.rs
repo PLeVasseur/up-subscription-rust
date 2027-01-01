@@ -150,16 +150,39 @@ pub struct HolderTable<const H: usize> {
     slots: [HolderSlot; H],
 }
 
-#[cfg(not(charon))]
+/// Return the next occupied slot at or after `index` and the index immediately after it.
+fn next_filled<const H: usize>(
+    slots: &[HolderSlot; H],
+    mut index: usize,
+) -> (Option<SubscriberHolder>, usize) {
+    let mut found: Option<SubscriberHolder> = None;
+    while index < H && found.is_none() {
+        found = slot_at(slots, index);
+        index = index.saturating_add(1);
+    }
+    (found, index)
+}
+
 impl<const H: usize> PartialEq for HolderTable<H> {
-    #[inline]
     fn eq(&self, other: &Self) -> bool {
-        let mine = self.slots.iter().filter_map(|cell| cell.holder);
-        mine.eq(other.slots.iter().filter_map(|cell| cell.holder))
+        let mut i: usize = 0;
+        let mut j: usize = 0;
+        let mut same = true;
+        while same & ((i < H) | (j < H)) {
+            let (left, next_i) = next_filled(&self.slots, i);
+            let (right, next_j) = next_filled(&other.slots, j);
+            i = next_i;
+            j = next_j;
+            same = match (left, right) {
+                (Some(a), Some(b)) => a == b,
+                (None, None) => true,
+                _ => false,
+            };
+        }
+        same
     }
 }
 
-#[cfg(not(charon))]
 impl<const H: usize> Eq for HolderTable<H> {}
 
 impl<const H: usize> Default for HolderTable<H> {

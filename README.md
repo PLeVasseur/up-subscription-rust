@@ -15,15 +15,15 @@ No qualified toolchain build, ECU silicon or safety case exists yet.
 | Path | Contents |
 |---|---|
 | `safety-core/` | Cargo workspace with `up-subscription-core`: Rust Edition 2021, MSRV 1.88.0 (`rust-toolchain.toml`), `#![no_std]`, `#![forbid(unsafe_code)]`, zero external dependencies, workspace `safety-core/clippy.toml`, its own `Cargo.lock`. |
-| `proofs/` | Lean 4 refinement proofs of the Charon/Aeneas extraction of `safety-core` against `up-spec-lean4` `v0.12.0` (`6cf520378b293f505533ab382689bcccaa2a30d8`, pinned in `proofs/SPEC_PIN.json`). |
-| `verification/` | Bare-metal ELF probe and QEMU smoke sources (`verification/elf/{probe,smoke}.rs`) audited via `up-elf-check`. |
+| `proofs/` | Lean 4 refinement proofs of the Charon/Aeneas extraction of `safety-core` against `up-spec-lean4` `v0.12.1` (`ef16835a8a83b422f54e35fefe436079d826e693`, pinned in `proofs/SPEC_PIN.json`), plus the standalone `up-subscription-drt` Lean 4 DRT oracle (`proofs/drt/Drt.lean`, outside `UpSubscriptionCoreAllProofs`). |
+| `verification/` | Bare-metal ELF probe and QEMU smoke sources (`verification/elf/{probe,smoke}.rs`) audited via `up-elf-check`, and the zero-external-dep Rust-vs-Lean DRT diagnostic lane (`verification/diagnostics/drt/`). |
 | `deny.toml` | Stock `cargo-deny` policy (advisories, licenses, bans, sources). |
-| `.github/workflows/ci.yml` | SHA-pinned stock Cargo, `cargo-deny`, 5-ISA `up-elf-check` + QEMU smoke, Lake proof build, `up-lean-check`, `nanoda_bin` hard-error replay, and theorem-scoped `lake check --paranoid` multi-kernel replay. |
+| `.github/workflows/ci.yml` | SHA-pinned stock Cargo, `cargo-deny`, 5-ISA `up-elf-check` + QEMU smoke, Lake proof build, `up-lean-check`, `nanoda_bin` hard-error replay, theorem-scoped `lake check --paranoid` multi-kernel replay, and live Rust-vs-Lean DRT cross-check. |
 
 ## Specification pin
 
 `proofs/lakefile.toml` and `proofs/SPEC_PIN.json` pin [`up-spec-lean4`](https://github.com/PLeVasseur/up-spec-lean4)
-`v0.12.0` (`6cf520378b293f505533ab382689bcccaa2a30d8`). `Execution.SubscriptionWire` builds
+`v0.12.1` (`ef16835a8a83b422f54e35fefe436079d826e693`). `Execution.SubscriptionWire` builds
 format-neutral `UPProtocol.Basics.Field` lists rather than serialized bytes; field 1 carries
 `Field.message 1 u.fields` for the relay's topic. For offline local Lake builds, pass
 `--packages <json>` pointing `«up-spec-lean4»`, `aeneas`, and transitive Lean packages to local
@@ -51,3 +51,4 @@ Verification runs directly via stock Cargo (`1.88.0`), `cargo-deny`, `up-elf-che
 - `RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc --manifest-path safety-core/Cargo.toml --no-deps`
 - `up-elf-check audit --crate-dir safety-core/crates/up-subscription-core --probe verification/elf/probe.rs --smoke verification/elf/smoke.rs --qemu`
 - `lake --no-cache --wfail build` in `proofs/`, `up-lean-check proofs --spec <up-spec-lean4> --project proofs --gen-prefix UpSubscriptionCore --root UpSubscriptionCoreAllProofs`, `nanoda_bin` replay (`unpermitted_axiom_hard_error: true`), and theorem-scoped `lake check --from-export ... --paranoid`
+- `lake --no-cache --wfail build up-subscription-drt` in `proofs/` and `UP_SUBSCRIPTION_DRT_REQUIRE=1 cargo +1.88.0 test --manifest-path verification/diagnostics/drt/Cargo.toml --locked` (660 deterministic vectors + comparator and live-oracle negative controls)

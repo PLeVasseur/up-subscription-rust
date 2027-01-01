@@ -13,7 +13,7 @@ for every capacity `H`), `State` (attempts and the subscription state machine), 
 (the extracted `PartialEq` and `Clone` instances) and `Witness` (concrete non-vacuity witnesses
 for every public operation).
 
-The specification is `up-spec-lean4` `v0.12.0` (`6cf520378b293f505533ab382689bcccaa2a30d8`),
+The specification is `up-spec-lean4` `v0.12.1` (`ef16835a8a83b422f54e35fefe436079d826e693`),
 where `Subscription.fields` produces wire-format-neutral `UPProtocol.Basics.Field` lists and
 field 1 carries `.message 1 u.fields`.
 -/
