@@ -1,0 +1,67 @@
+error[E0596]: cannot borrow data in a `&` reference as mutable
+ --> tests/ui/state_borrow_isolation.rs:5:13
+  |
+5 |     let _ = state.holders().remove(1);
+  |             ^^^^^^^^^^^^^^^ cannot borrow as mutable
+
+error[E0596]: cannot borrow data in a `&` reference as mutable
+ --> tests/ui/state_borrow_isolation.rs:6:5
+  |
+6 |     state.holders().expire(10);
+  |     ^^^^^^^^^^^^^^^ cannot borrow as mutable
+
+error[E0596]: cannot borrow `*start` as mutable, as it is behind a `&` reference
+  --> tests/ui/state_borrow_isolation.rs:11:9
+   |
+10 |     if let Some(start) = state.current_start() {
+   |                 ----- consider changing this binding's type to be: `&mut RemoteAttempt`
+11 |         start.time_out(RelayVersion::V4, 10, 0);
+   |         ^^^^^ `start` is a `&` reference, so it cannot be borrowed as mutable
+
+error[E0596]: cannot borrow `*stop` as mutable, as it is behind a `&` reference
+  --> tests/ui/state_borrow_isolation.rs:14:9
+   |
+13 |     if let Some(stop) = state.active_stop() {
+   |                 ---- consider changing this binding's type to be: `&mut RemoteAttempt`
+14 |         stop.supersede();
+   |         ^^^^ `stop` is a `&` reference, so it cannot be borrowed as mutable
+
+error[E0596]: cannot borrow `*live` as mutable, as it is behind a `&` reference
+  --> tests/ui/state_borrow_isolation.rs:17:9
+   |
+16 |     if let Some(live) = state.live_start() {
+   |                 ---- consider changing this binding's type to be: `&mut RemoteAttempt`
+17 |         live.queue(0);
+   |         ^^^^ `live` is a `&` reference, so it cannot be borrowed as mutable
+
+error[E0502]: cannot borrow `state` as mutable because it is also borrowed as immutable
+  --> tests/ui/state_borrow_isolation.rs:23:5
+   |
+22 |     let holders = state.holders();
+   |                   ----- immutable borrow occurs here
+23 |     state.age(10);
+   |     ^^^^^^^^^^^^^ mutable borrow occurs here
+24 |     holders.len()
+   |     ------- immutable borrow later used here
+
+error[E0505]: cannot move out of `state` because it is borrowed
+  --> tests/ui/state_borrow_isolation.rs:29:13
+   |
+27 | fn cannot_move_state_while_holders_borrowed(state: SubscriptionState<4>) -> usize {
+   |                                             ----- binding `state` declared here
+28 |     let holders = state.holders();
+   |                   ----- borrow of `state` occurs here
+29 |     let _ = state.into_parts();
+   |             ^^^^^ move out of `state` occurs here
+30 |     holders.len()
+   |     ------- borrow later used here
+
+error[E0502]: cannot borrow `state` as mutable because it is also borrowed as immutable
+  --> tests/ui/state_borrow_isolation.rs:35:5
+   |
+34 |     let live = state.live_start();
+   |                ----- immutable borrow occurs here
+35 |     state.fire_timer(RelayVersion::V4, 0);
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+36 |     live.map(|a| a.attempt_id())
+   |     ---- immutable borrow later used here

@@ -1,0 +1,101 @@
+error[E0616]: field `slots` of struct `HolderTable` is private
+  --> tests/ui/private_field_access.rs:14:20
+   |
+14 |     let _ = &table.slots;
+   |                    ^^^^^ private field
+
+error[E0616]: field `relay_version` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:16:11
+   |
+16 |     relay.relay_version = RelayVersion::V3;
+   |           ^^^^^^^^^^^^^ private field
+
+error[E0616]: field `command` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:17:11
+   |
+17 |     relay.command = RelayKind::Unsubscribe;
+   |           ^^^^^^^ private field
+
+error[E0616]: field `local_instance` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:18:11
+   |
+18 |     relay.local_instance = 0;
+   |           ^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `remote_instance` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:19:11
+   |
+19 |     relay.remote_instance = 0;
+   |           ^^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `topic` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:20:11
+   |
+20 |     relay.topic = topic;
+   |           ^^^^^ private field
+
+error[E0616]: field `request_ttl_ms` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:21:11
+   |
+21 |     relay.request_ttl_ms = 0;
+   |           ^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `payload_window` of struct `SubscriptionRelay` is private
+  --> tests/ui/private_field_access.rs:22:11
+   |
+22 |     relay.payload_window = ExpiryWindow::unbounded();
+   |           ^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `wire_id` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:24:13
+   |
+24 |     attempt.wire_id = 0;
+   |             ^^^^^^^ private field
+
+error[E0616]: field `generation` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:25:13
+   |
+25 |     attempt.generation = 0;
+   |             ^^^^^^^^^^ private field
+
+error[E0616]: field `command` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:26:13
+   |
+26 |     attempt.command = RelayKind::Unsubscribe;
+   |             ^^^^^^^ private field
+
+error[E0616]: field `retry_due_ms` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:27:13
+   |
+27 |     attempt.retry_due_ms = 0;
+   |             ^^^^^^^^^^^^ private field
+
+error[E0616]: field `options` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:28:13
+   |
+28 |     attempt.options = ExpiryWindow::unbounded();
+   |             ^^^^^^^ private field
+
+error[E0616]: field `lifecycle` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:29:13
+   |
+29 |     attempt.lifecycle = AttemptPhase::Live;
+   |             ^^^^^^^^^ private field
+
+error[E0616]: field `transport_sequence` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:30:13
+   |
+30 |     attempt.transport_sequence = 0;
+   |             ^^^^^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `request_deadline_ms` of struct `RemoteAttempt` is private
+  --> tests/ui/private_field_access.rs:31:13
+   |
+31 |     attempt.request_deadline_ms = u64::MAX;
+   |             ^^^^^^^^^^^^^^^^^^^ private field
+
+error[E0616]: field `parts` of struct `SubscriptionState` is private
+  --> tests/ui/private_field_access.rs:33:11
+   |
+33 |     state.parts.now_ms = 999;
+   |           ^^^^^ private field

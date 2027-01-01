@@ -1,0 +1,65 @@
+error[E0382]: use of moved value: `table`
+ --> tests/ui/move_only_custody.rs:7:13
+  |
+6 | fn table_twice(table: HolderTable<4>) -> (HolderTable<4>, HolderTable<4>) {
+  |                ----- move occurs because `table` has type `HolderTable<4>`, which does not implement the `Copy` trait
+7 |     (table, table)
+  |      -----  ^^^^^ value used here after move
+  |      |
+  |      value moved here
+
+error[E0382]: use of moved value: `relay`
+  --> tests/ui/move_only_custody.rs:11:13
+   |
+10 | fn relay_twice(relay: SubscriptionRelay) -> (SubscriptionRelay, SubscriptionRelay) {
+   |                ----- move occurs because `relay` has type `SubscriptionRelay`, which does not implement the `Copy` trait
+11 |     (relay, relay)
+   |      -----  ^^^^^ value used here after move
+   |      |
+   |      value moved here
+
+error[E0382]: use of moved value: `attempt`
+  --> tests/ui/move_only_custody.rs:15:15
+   |
+14 | fn attempt_twice(attempt: RemoteAttempt) -> (RemoteAttempt, RemoteAttempt) {
+   |                  ------- move occurs because `attempt` has type `RemoteAttempt`, which does not implement the `Copy` trait
+15 |     (attempt, attempt)
+   |      -------  ^^^^^^^ value used here after move
+   |      |
+   |      value moved here
+
+error[E0382]: use of moved value: `parts`
+  --> tests/ui/move_only_custody.rs:20:5
+   |
+18 | fn parts_use_after_from_parts(parts: StateParts<4>) -> u64 {
+   |                               ----- move occurs because `parts` has type `StateParts<4>`, which does not implement the `Copy` trait
+19 |     let _ = SubscriptionState::from_parts(parts);
+   |                                           ----- value moved here
+20 |     parts.now_ms
+   |     ^^^^^^^^^^^^ value used here after move
+
+error[E0382]: use of moved value: `err`
+  --> tests/ui/move_only_custody.rs:24:11
+   |
+23 | fn parts_error_twice(err: StatePartsError<4>) -> (StatePartsError<4>, StatePartsError<4>) {
+   |                      --- move occurs because `err` has type `StatePartsError<4>`, which does not implement the `Copy` trait
+24 |     (err, err)
+   |      ---  ^^^ value used here after move
+   |      |
+   |      value moved here
+
+error[E0382]: borrow of moved value: `state`
+  --> tests/ui/move_only_custody.rs:29:5
+   |
+27 | fn state_use_after_into_parts(state: SubscriptionState<4>) -> u64 {
+   |                               ----- move occurs because `state` has type `SubscriptionState<4>`, which does not implement the `Copy` trait
+28 |     let _ = state.into_parts();
+   |                   ------------ `state` moved due to this method call
+29 |     state.now_ms()
+   |     ^^^^^ value borrowed here after move
+   |
+note: `up_subscription_core::SubscriptionState::<H>::into_parts` takes ownership of the receiver `self`, which moves `state`
+  --> $UP_SUBSCRIPTION_CORE/src/state.rs
+   |
+   |     pub fn into_parts(self) -> StateParts<H> {
+   |                       ^^^^

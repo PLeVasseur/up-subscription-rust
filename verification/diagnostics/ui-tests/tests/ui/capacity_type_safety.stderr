@@ -1,0 +1,45 @@
+error[E0308]: mismatched types
+ --> tests/ui/capacity_type_safety.rs:7:48
+  |
+7 |     let _ = SubscriptionState::<2>::from_parts(parts);
+  |             ---------------------------------- ^^^^^ expected `2`, found `4`
+  |             |
+  |             arguments to this function are incorrect
+  |
+  = note: expected struct `StateParts<2>`
+             found struct `StateParts<4>`
+note: associated function defined here
+ --> $UP_SUBSCRIPTION_CORE/src/state.rs
+  |
+  |     pub fn from_parts(parts: StateParts<H>) -> Result<Self, StatePartsError<H>> {
+  |            ^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/capacity_type_safety.rs:19:38
+   |
+19 |     state.needs_remote_start(policy, incoming)
+   |           ------------------         ^^^^^^^^ expected `2`, found `4`
+   |           |
+   |           arguments to this method are incorrect
+   |
+   = note: expected reference `&HolderTable<2>`
+              found reference `&HolderTable<4>`
+note: method defined here
+  --> $UP_SUBSCRIPTION_CORE/src/state.rs
+   |
+   |     pub fn needs_remote_start(&self, policy: TopicPolicy, incoming: &HolderTable<H>) -> bool {
+   |            ^^^^^^^^^^^^^^^^^^
+
+error[E0277]: can't compare `HolderTable<2>` with `HolderTable<4>`
+  --> tests/ui/capacity_type_safety.rs:23:7
+   |
+23 |     a == b
+   |       ^^ no implementation for `HolderTable<2> == HolderTable<4>`
+   |
+help: the trait `PartialEq<HolderTable<4>>` is not implemented for `HolderTable<2>`
+      but trait `PartialEq<HolderTable<2>>` is implemented for it
+  --> $UP_SUBSCRIPTION_CORE/src/holders.rs
+   |
+   | impl<const H: usize> PartialEq for HolderTable<H> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `&HolderTable<2>` to implement `PartialEq<&HolderTable<4>>`

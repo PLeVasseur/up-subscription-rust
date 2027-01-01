@@ -23,6 +23,13 @@ globs = ["UpSubscriptionCore.+"]
 [[lean_lib]]
 name = "UpSubscriptionCoreAllProofs"
 
+# Standalone frozen `lake comparator` challenge contract (strictly outside
+# `defaultTargets` and `UpSubscriptionCoreAllProofs` so challenge `sorry` stubs never
+# enter the release proof graph, `up-lean-check`, or `nanoda_bin`).
+[[lean_lib]]
+name = "UpSubscriptionContract"
+srcDir = "contract"
+
 [[lean_exe]]
 name = "up-subscription-drt"
 srcDir = "drt"

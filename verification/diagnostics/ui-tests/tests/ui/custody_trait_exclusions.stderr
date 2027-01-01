@@ -1,0 +1,203 @@
+error[E0277]: the trait bound `HolderTable<4>: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:13:21
+   |
+13 |     require_clone::<HolderTable<4>>();
+   |                     ^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `HolderTable<4>`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `SubscriptionRelay: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:14:21
+   |
+14 |     require_clone::<SubscriptionRelay>();
+   |                     ^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `SubscriptionRelay`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `RemoteAttempt: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:15:21
+   |
+15 |     require_clone::<RemoteAttempt>();
+   |                     ^^^^^^^^^^^^^ the trait `Clone` is not implemented for `RemoteAttempt`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `StateParts<4>: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:16:21
+   |
+16 |     require_clone::<StateParts<4>>();
+   |                     ^^^^^^^^^^^^^ the trait `Clone` is not implemented for `StateParts<4>`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `StatePartsError<4>: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:17:21
+   |
+17 |     require_clone::<StatePartsError<4>>();
+   |                     ^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `StatePartsError<4>`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `SubscriptionState<4>: Clone` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:18:21
+   |
+18 |     require_clone::<SubscriptionState<4>>();
+   |                     ^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `SubscriptionState<4>`
+   |
+note: required by a bound in `require_clone`
+  --> tests/ui/custody_trait_exclusions.rs:7:21
+   |
+ 7 | fn require_clone<T: Clone>() {}
+   |                     ^^^^^ required by this bound in `require_clone`
+
+error[E0277]: the trait bound `HolderTable<4>: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:20:20
+   |
+20 |     require_copy::<HolderTable<4>>();
+   |                    ^^^^^^^^^^^^^^ the trait `Copy` is not implemented for `HolderTable<4>`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `SubscriptionRelay: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:21:20
+   |
+21 |     require_copy::<SubscriptionRelay>();
+   |                    ^^^^^^^^^^^^^^^^^ the trait `Copy` is not implemented for `SubscriptionRelay`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `RemoteAttempt: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:22:20
+   |
+22 |     require_copy::<RemoteAttempt>();
+   |                    ^^^^^^^^^^^^^ the trait `Copy` is not implemented for `RemoteAttempt`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `StateParts<4>: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:23:20
+   |
+23 |     require_copy::<StateParts<4>>();
+   |                    ^^^^^^^^^^^^^ the trait `Copy` is not implemented for `StateParts<4>`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `StatePartsError<4>: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:24:20
+   |
+24 |     require_copy::<StatePartsError<4>>();
+   |                    ^^^^^^^^^^^^^^^^^^ the trait `Copy` is not implemented for `StatePartsError<4>`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `SubscriptionState<4>: Copy` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:25:20
+   |
+25 |     require_copy::<SubscriptionState<4>>();
+   |                    ^^^^^^^^^^^^^^^^^^^^ the trait `Copy` is not implemented for `SubscriptionState<4>`
+   |
+note: required by a bound in `require_copy`
+  --> tests/ui/custody_trait_exclusions.rs:8:20
+   |
+ 8 | fn require_copy<T: Copy>() {}
+   |                    ^^^^ required by this bound in `require_copy`
+
+error[E0277]: the trait bound `SubscriptionState<4>: Default` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:27:23
+   |
+27 |     require_default::<SubscriptionState<4>>();
+   |                       ^^^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `SubscriptionState<4>`
+   |
+note: required by a bound in `require_default`
+  --> tests/ui/custody_trait_exclusions.rs:9:23
+   |
+ 9 | fn require_default<T: Default>() {}
+   |                       ^^^^^^^ required by this bound in `require_default`
+
+error[E0277]: the trait bound `StateParts<4>: Default` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:28:23
+   |
+28 |     require_default::<StateParts<4>>();
+   |                       ^^^^^^^^^^^^^ the trait `Default` is not implemented for `StateParts<4>`
+   |
+note: required by a bound in `require_default`
+  --> tests/ui/custody_trait_exclusions.rs:9:23
+   |
+ 9 | fn require_default<T: Default>() {}
+   |                       ^^^^^^^ required by this bound in `require_default`
+
+error[E0277]: the trait bound `SubscriptionRelay: Default` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:29:23
+   |
+29 |     require_default::<SubscriptionRelay>();
+   |                       ^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `SubscriptionRelay`
+   |
+note: required by a bound in `require_default`
+  --> tests/ui/custody_trait_exclusions.rs:9:23
+   |
+ 9 | fn require_default<T: Default>() {}
+   |                       ^^^^^^^ required by this bound in `require_default`
+
+error[E0277]: the trait bound `RemoteAttempt: Default` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:30:23
+   |
+30 |     require_default::<RemoteAttempt>();
+   |                       ^^^^^^^^^^^^^ the trait `Default` is not implemented for `RemoteAttempt`
+   |
+note: required by a bound in `require_default`
+  --> tests/ui/custody_trait_exclusions.rs:9:23
+   |
+ 9 | fn require_default<T: Default>() {}
+   |                       ^^^^^^^ required by this bound in `require_default`
+
+error[E0277]: the trait bound `StateRefusal: From<StatePartsError<4>>` is not satisfied
+  --> tests/ui/custody_trait_exclusions.rs:34:32
+   |
+34 |     require_from_parts_error::<StateRefusal>();
+   |                                ^^^^^^^^^^^^ the trait `From<StatePartsError<4>>` is not implemented for `StateRefusal`
+   |
+note: required by a bound in `require_from_parts_error`
+  --> tests/ui/custody_trait_exclusions.rs:10:32
+   |
+10 | fn require_from_parts_error<T: From<StatePartsError<4>>>() {}
+   |                                ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `require_from_parts_error`

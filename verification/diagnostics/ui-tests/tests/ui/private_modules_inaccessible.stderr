@@ -1,0 +1,55 @@
+error[E0603]: module `expiry` is private
+ --> tests/ui/private_modules_inaccessible.rs:2:27
+  |
+2 | use up_subscription_core::expiry::ExpiryWindow;
+  |                           ^^^^^^  ------------ struct `ExpiryWindow` is not publicly re-exported
+  |                           |
+  |                           private module
+  |
+note: the module `expiry` is defined here
+ --> $UP_SUBSCRIPTION_CORE/src/lib.rs
+  |
+  | mod expiry;
+  | ^^^^^^^^^^
+
+error[E0603]: module `holders` is private
+ --> tests/ui/private_modules_inaccessible.rs:3:27
+  |
+3 | use up_subscription_core::holders::HolderTable;
+  |                           ^^^^^^^  ----------- struct `HolderTable` is not publicly re-exported
+  |                           |
+  |                           private module
+  |
+note: the module `holders` is defined here
+ --> $UP_SUBSCRIPTION_CORE/src/lib.rs
+  |
+  | mod holders;
+  | ^^^^^^^^^^^
+
+error[E0603]: module `relay` is private
+ --> tests/ui/private_modules_inaccessible.rs:4:27
+  |
+4 | use up_subscription_core::relay::SubscriptionRelay;
+  |                           ^^^^^  ----------------- struct `SubscriptionRelay` is not publicly re-exported
+  |                           |
+  |                           private module
+  |
+note: the module `relay` is defined here
+ --> $UP_SUBSCRIPTION_CORE/src/lib.rs
+  |
+  | mod relay;
+  | ^^^^^^^^^
+
+error[E0603]: module `state` is private
+ --> tests/ui/private_modules_inaccessible.rs:5:27
+  |
+5 | use up_subscription_core::state::SubscriptionState;
+  |                           ^^^^^  ----------------- struct `SubscriptionState` is not publicly re-exported
+  |                           |
+  |                           private module
+  |
+note: the module `state` is defined here
+ --> $UP_SUBSCRIPTION_CORE/src/lib.rs
+  |
+  | mod state;
+  | ^^^^^^^^^
