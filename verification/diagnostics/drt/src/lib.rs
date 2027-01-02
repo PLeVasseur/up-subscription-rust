@@ -687,7 +687,7 @@ fn generate_code_cases(rng: &mut Rng) -> Vec<DrtCase> {
                 1 => TopicRelation::Pending,
                 _ => TopicRelation::Active,
             };
-            let kind = if idx % 2 == 0 {
+            let kind = if idx.is_multiple_of(2) {
                 RelayKind::Subscribe
             } else {
                 RelayKind::Unsubscribe
